@@ -522,19 +522,7 @@ async def menu_help(c, m):
         "⚙️ **Auto (Máx/Mín/Desact.)**\n"
         "• **Máx:** Descarga automática la MEJOR calidad.\n"
         "• **Mín:** Descarga automática la calidad más LIGERA.\n"
-        "• **Desact.:** Pregunta siempre qué calidad descargar.\n\n"
-        "📌 **Detalles Extra**\n"
-        "• **Límite 2GB:** Te avisará si el archivo supera el límite de Telegram.\n"
-        "• **(~):** Indica que el peso es estimado porque la web no lo dió.\n\n"
-        "🌐 **Páginas Soportadas (Principales):**\n"
-        "• 🟧 Pornhub (Premium/Cookies)\n"
-        "• ❌ Xvideos, Eporner, RedTube\n"
-        "• 📱 TikTok, Instagram, Facebook\n"
-        "• 🐦 Twitter/X.com\n"
-        "• 🇯🇵 JAV (MissAV, JavGuru, Jable...)\n"
-        "• ▶️ YouTube (+Shorts)\n"
-        "• ☁️ **Nube:** G-Drive, Mediafire, Dropbox (Públicos)\n"
-        "• 🎞️ **Anime:** StreamWish, Voe, YourUpload"
+        "• **Desact.:** Pregunta siempre qué calidad descargar."
     )
     await m.reply_text(help_text)
 
