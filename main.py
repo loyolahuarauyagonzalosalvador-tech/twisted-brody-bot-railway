@@ -350,10 +350,6 @@ async def cb(c, q):
             current = mangas[page]
             
             # Botonera
-            # [ ⬅️ ] [ 1/50 ] [ ➡️ ]
-            # [ 📥 VER MANGA ]
-            # [ 🔍 Buscar ] [ 🔙 Salir ]
-            
             kb = InlineKeyboardMarkup([
                 [
                     InlineKeyboardButton("⬅️", callback_data=f"catalog|nav|{page-1}"),
@@ -369,26 +365,60 @@ async def cb(c, q):
                    f"📌 **{current['title']}**\n"
                    f"👤 {current['author']}")
             
-            # Intentar mostrar portada
+            # --- SMART LOGIC: CACHE -> URL -> FALLBACK ---
             cover_url = current.get('cover')
+            mid = current['id']
+            
+            # 1. Check Cache
+            cached_data = await get_cached_file(f"manga_{mid}", "cover_id")
+            
+            if cached_data:
+                # INSTANT RENDER (Cached File ID)
+                try:
+                    media = InputMediaPhoto(cached_data, caption=txt)
+                    await msg.edit_media(media, reply_markup=kb)
+                except:
+                    # Fallback si edit falla: borrar y enviar
+                    await msg.delete()
+                    await c.send_photo(cid, cached_data, caption=txt, reply_markup=kb)
+                return
+
+            # 2. Check URL or Fallback to Chapter 1
+            if not cover_url or not cover_url.startswith("http"):
+                # INTENTAR RECUPERAR PORTADA DE CAPITULO 1
+                try:
+                    from manga_service import get_manga_chapters
+                    chaps = await get_manga_chapters(mid)
+                    if chaps and chaps[0].get('original'):
+                        cover_url = chaps[0]['original'][0]
+                        # Actualizar en memoria para navegación futura rápida
+                        current['cover'] = cover_url 
+                except: pass
+            
+            # 3. Download & Cache
             if cover_url and cover_url.startswith("http"):
                  try:
-                     # Si el mensaje actual YA tiene foto, editamos la media
-                     # Si no, borramos y enviamos nuevo (más seguro visualmente)
-                     # Para "navegación fluida", idealmente usamos InputMediaPhoto
-                     media = InputMediaPhoto(cover_url, caption=txt)
-                     
-                     try:
-                         await msg.edit_media(media, reply_markup=kb)
-                     except:
-                         # Si falla (ej. mensaje texto), borrar y enviar
-                         await msg.delete()
-                         await c.send_photo(cid, cover_url, caption=txt, reply_markup=kb)
+                     # Descarga manual para cachear
+                     async with aiohttp.ClientSession() as session:
+                             async with session.get(cover_url) as resp:
+                                 if resp.status == 200:
+                                     photo_bytes = BytesIO(await resp.read())
+                                     photo_bytes.name = "cover_cat.jpg"
+                                     
+                                     # Borrar anterior para enviar foto nueva (Edit media con archivo es complejo a veces)
+                                     await msg.delete()
+                                     sent = await c.send_photo(cid, photo_bytes, caption=txt, reply_markup=kb)
+                                     
+                                     # AUTO-CACHE
+                                     if sent and sent.photo:
+                                         await save_cached_file(f"manga_{mid}", "cover_id", sent.photo.file_id)
+                                 else:
+                                     await msg.edit_text(txt + "\n\n⚠️ Portada no disponible.", reply_markup=kb)
                  except Exception as e:
-                     # Fallback texto
+                     print(f"Error cover catalog: {e}")
                      await msg.edit_text(txt, reply_markup=kb)
             else:
-                await msg.edit_text(txt, reply_markup=kb)
+                await msg.edit_text(txt + "\n\n🚫 Sin portada.", reply_markup=kb)
             return
 
         elif mode == "sel":
