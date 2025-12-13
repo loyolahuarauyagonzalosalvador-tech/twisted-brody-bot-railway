@@ -17,7 +17,7 @@ from jav_extractor import extraer_jav_directo
 # Sniffer Manual (Playwright - Solo si se activa botón)
 # from sniffer import detectar_video_real # Eliminado 
 from downloader import procesar_descarga
-from manga_service import get_manga_metadata, process_manga_download, get_manga_chapters
+from manga_service import get_manga_metadata, process_manga_download, get_manga_chapters, get_all_mangas_paginated
 # Firebase Imports
 from firebase_service import get_cached_file, save_cached_file, get_cached_data
 
@@ -71,7 +71,8 @@ def gen_kb(conf):
         [InlineKeyboardButton(f"⚙️ Auto: {txt_auto}", callback_data="menu|auto")],
         [InlineKeyboardButton(f"🌐 Idioma: {lang_flag}", callback_data="toggle|lang")],
         
-        [InlineKeyboardButton(f"📦 Formato: {fmt_icon}", callback_data="toggle|fmt")]
+        [InlineKeyboardButton(f"📦 Formato: {fmt_icon}", callback_data="toggle|fmt")],
+        [InlineKeyboardButton("🌀 Twisted Brody Manga Flow", callback_data="menu|mflow")]
     ])
     
     return InlineKeyboardMarkup(kb)
