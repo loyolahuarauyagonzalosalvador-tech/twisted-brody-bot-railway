@@ -1049,6 +1049,17 @@ async def analyze(c, m):
 
     # 4. YT-DLP
     async def extraer(target_url, mode="desktop"):
+        # 0. MEDIAFIRE BYPASS
+        if "mediafire.com" in target_url:
+            print(f"📦 Mediafire Detectado (Bypass): {target_url}")
+            return {
+                'id': f"mf_{int(time.time())}",
+                'title': 'Archivo Mediafire',
+                'url': target_url,
+                'ext': 'mp4',
+                'formats': [],
+                'duration': 0
+            }
         # HEMOS ACTIVADO LOGS (quiet: False) PARA VER EL ERROR REAL EN CONSOLA
         opts = {'quiet': False, 'verbose': True, 'ignoreerrors': True, 'noplaylist': True}
         
