@@ -72,7 +72,8 @@ def gen_kb(conf):
         [InlineKeyboardButton(f"🌐 Idioma: {lang_flag}", callback_data="toggle|lang")],
         
         [InlineKeyboardButton(f"📦 Formato: {fmt_icon}", callback_data="toggle|fmt")],
-        [InlineKeyboardButton("🌀 Twisted Brody Manga Flow", callback_data="menu|mflow")]
+        [InlineKeyboardButton("🎉 Modo Party", callback_data="menu|party_on"),
+         InlineKeyboardButton("🌀 Manga Flow", callback_data="menu|mflow")]
     ])
     
     return InlineKeyboardMarkup(kb)
