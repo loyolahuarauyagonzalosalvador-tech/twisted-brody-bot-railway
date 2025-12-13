@@ -524,10 +524,85 @@ async def process_manga_download(client, chat_id, manga_data, container, quality
         raise 
 
     except Exception as e:
-        print(f"❌ Error Proceso: {e}")
-        await status_msg.edit(f"❌ Error crítico: {e}")
-        
+        print(f"❌ Error Critical Process Manga: {e}")
+        if status_msg: await status_msg.edit(f"❌ Error Crítico: {e}")
+    
     finally:
-        try: shutil.rmtree(base_tmp)
-        except: pass 
+        # Cleanup
+        if base_tmp and os.path.exists(base_tmp):
+            try: shutil.rmtree(base_tmp)
+            except: pass
 
+
+# --- BACKGROUND WARMER ---
+async def warm_covers_background(app, dump_chat_id):
+    """
+    Proceso de fondo que revisa todos los mangas.
+    Si falta la portada en caché (file_id), la descarga y la guarda.
+    Requiere DUMP_CHANNEL para generar file_id sin molestar al usuario.
+    """
+    print("🔥 Iniciando Warmer de Portadas...")
+    if not dump_chat_id:
+        print("⚠️ Warmer: No DUMP_CHAT_ID. Solo validará URLs.")
+    
+    while True:
+        try:
+            mangas = await get_all_mangas_paginated()
+            if not mangas:
+                await asyncio.sleep(60)
+                continue
+            
+            processed = 0
+            for m in mangas:
+                mid = m['id']
+                title = m['title']
+                
+                # Check cache
+                cached = await get_cached_file(f"manga_{mid}", "cover_id")
+                if cached: continue # Ya tenemos portada lista
+                
+                # Falta cachear.
+                print(f"🔥 Warmer: Procesando portada para {title}")
+                
+                # Obtener URL (con fallback si hace falta)
+                cover_url = m.get('cover')
+                if not cover_url or not "http" in cover_url:
+                     # Intentar deep search (chapter 1)
+                     try:
+                        chaps = await get_manga_chapters(mid)
+                        if chaps and chaps[0].get('original'):
+                            cover_url = chaps[0]['original'][0]
+                     except: pass
+                
+                if cover_url and "http" in cover_url:
+                    # Descargar y cachear
+                    try:
+                        async with aiohttp.ClientSession() as session:
+                             async with session.get(cover_url) as resp:
+                                 if resp.status == 200:
+                                     data = await resp.read()
+                                     photo = BytesIO(data)
+                                     photo.name = "cover.jpg"
+                                     
+                                     if dump_chat_id:
+                                         # Enviar a canal dump para generar ID permanente
+                                         msg = await app.send_photo(dump_chat_id, photo, caption=f"Cover: {title}\nID: {mid}")
+                                         if msg.photo:
+                                             await save_cached_file(f"manga_{mid}", "cover_id", msg.photo.file_id)
+                                             print(f"✅ Warmer: Cacheado {title}")
+                                         processed += 1
+                                         await asyncio.sleep(5) # Delay anti-flood
+                    except Exception as e:
+                        print(f"❌ Warmer Error {title}: {e}")
+                
+                await asyncio.sleep(1) # Pequeño respiro entre chequeos
+            
+            if processed == 0:
+                # Si no hubo nada nuevo, dormir largo
+                await asyncio.sleep(3600) # 1 hora
+            else:
+                await asyncio.sleep(60) # 1 minuto tras ronda activa
+                
+        except Exception as e:
+            print(f"⚠️ Warmer Crash loop: {e}")
+            await asyncio.sleep(60)

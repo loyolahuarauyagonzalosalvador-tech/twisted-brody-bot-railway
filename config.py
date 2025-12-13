@@ -18,6 +18,10 @@ API_HASH = "01999dae3e5348c7ab0dbcc6f7f4edc5"
 BOT_TOKEN = "8217142169:AAFbT5hCtBqO_n8DkX5-RkhOvRsLNM3fEwY"
 GEMINI_API_KEY = "AIzaSyCVIbMfcOuhr51iZ5wKGl7y7gBfm-cm63s"
 
+# CHANNEL FOR BACKGROUND CACHER (Optional)
+# If set, the bot will upload covers here silently to generate File IDs
+DUMP_CHAT_ID = None 
+
 # ==== Cookie map ====
 # Ahora apuntan a la carpeta cookies/
 COOKIE_MAP = {

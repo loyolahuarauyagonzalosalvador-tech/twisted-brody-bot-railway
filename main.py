@@ -84,6 +84,21 @@ async def cb(c, q):
     cid = msg.chat.id
     conf = get_config(cid)
 
+    # --- UI DEBOUNCE / ANTI-SPAM CLIC ---
+    # Evita doble ejecución si el usuario clica rápido
+    uid = q.from_user.id
+    now = time.time()
+    
+    # Variable global temporal en RAM (No persistente)
+    if not hasattr(app, 'click_locks'): app.click_locks = {}
+    
+    last_click = app.click_locks.get(uid, 0)
+    if now - last_click < 0.8: # 800ms cooldown
+        return await q.answer("⏳ Calma...", show_alert=False)
+    
+    app.click_locks[uid] = now
+    # ------------------------------------
+
     if data == "cancel": 
         url_storage.pop(cid, None) # Limpiar RAM
         await msg.delete()
@@ -1297,6 +1312,14 @@ if __name__ == "__main__":
             print("✅ Comandos registrados con éxito.")
         except Exception as e:
             print(f"⚠️ Error al registrar comandos: {e}")
+
+        # --- START BACKGROUND TASKS ---
+        from config import DUMP_CHAT_ID
+        if DUMP_CHAT_ID:
+            from manga_service import warm_covers_background
+            asyncio.create_task(warm_covers_background(app, DUMP_CHAT_ID))
+        else:
+            print("⚠️ Warmer no iniciado: Falta DUMP_CHAT_ID en config.")
 
         print("🤖 Bot Corriendo y Esperando mensajes...")
         await idle()
