@@ -20,7 +20,11 @@ GEMINI_API_KEY = "AIzaSyCVIbMfcOuhr51iZ5wKGl7y7gBfm-cm63s"
 
 # CHANNEL FOR BACKGROUND CACHER (Optional)
 # If set, the bot will upload covers here silently to generate File IDs
-DUMP_CHAT_ID = None 
+try:
+    DUMP_CHAT_ID = int(os.getenv("DUMP_CHAT_ID", 0))
+    if DUMP_CHAT_ID == 0: DUMP_CHAT_ID = None
+except:
+    DUMP_CHAT_ID = None 
 
 # ==== Cookie map ====
 # Ahora apuntan a la carpeta cookies/
