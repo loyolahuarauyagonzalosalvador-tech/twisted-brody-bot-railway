@@ -670,19 +670,20 @@ async def analyze(c, m):
         meta = None
         cover_fid = None 
         
-        # cached_data = await get_cached_data(f"manga_{manga_id}")
+        from firebase_service import get_cached_data
+        cached_data = await get_cached_data(f"manga_{manga_id}")
         
-        # if cached_data and cached_data.get('meta') and cached_data.get('cover_id'):
-            # # Cache Hit Total!
-            # cm = cached_data['meta']
-            # meta = {
-                # 'id': manga_id,
-                # 'title': cm.get('title', 'Sin Título'),
-                # 'author': cm.get('author', 'Desconocido'),
-                # 'cover': None 
-            # }
-            # cover_fid = cached_data['cover_id']
-            # print(f"✨ Instant Cache Hit for Menu: {manga_id}")
+        if cached_data and cached_data.get('meta') and cached_data.get('cover_id'):
+            # Cache Hit Total!
+            cm = cached_data['meta']
+            meta = {
+                'id': manga_id,
+                'title': cm.get('title', 'Sin Título'),
+                'author': cm.get('author', 'Desconocido'),
+                'cover': None 
+            }
+            cover_fid = cached_data['cover_id']
+            print(f"✨ Instant Cache Hit for Menu: {manga_id}")
 
         if not meta:
             await wait_msg.edit("🔍 **Buscando Manga en Firebase...**")
