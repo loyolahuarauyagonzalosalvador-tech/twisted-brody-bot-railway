@@ -191,6 +191,7 @@ async def process_manga_download(client, chat_id, manga_data, container, quality
         cache_key = f"{container}_{quality}"
         if doc_mode: cache_key += "_doc"
         
+        print(f"🔍 [Cache Check] Key: {cache_key} for Manga: {manga_id}")
         cached_data = await get_cached_file(f"manga_{manga_id}", cache_key)
         
         # SMART CACHE VALIDATION (Solo para álbumes de imágenes)
@@ -419,6 +420,7 @@ async def process_manga_download(client, chat_id, manga_data, container, quality
 
             # SAVE TO CACHE (List of IDs)
             if sent_file_ids:
+                print(f"🔥 [Cache Save] Key: {cache_key} | IDs: {len(sent_file_ids)}")
                 await save_cached_file(f"manga_{manga_id}", cache_key, sent_file_ids, meta={'title': title})
 
             await status_msg.delete()
@@ -466,6 +468,7 @@ async def process_manga_download(client, chat_id, manga_data, container, quality
                 
                 # SAVE CACHE (Single File ID)
                 if msg and msg.document:
+                     print(f"🔥 [Cache Save] Key: {cache_key} | ID: {msg.document.file_id}")
                      await save_cached_file(f"manga_{manga_id}", cache_key, msg.document.file_id, meta={'title': title})
             
             except Exception as e:
