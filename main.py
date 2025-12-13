@@ -757,12 +757,20 @@ async def analyze(c, m):
     # LOAD CONFIG FIRST
     conf = get_config(cid)
 
-    # --- AUTO-DOWNLOAD DIRECTO (Mediafire / MP4Upload) ---
-    if "mediafire.com" in url or "mp4upload.com" in url:
+    # --- AUTO-DOWNLOAD DIRECTO (Mediafire / MP4Upload / Links Directos) ---
+    EXT_DIRECTAS = ('.mp4', '.mkv', '.webm', '.avi', '.flv', '.mov', '.wmv', 
+                    '.mp3', '.m4a', '.wav', '.flac',
+                    '.apk', '.zip', '.rar', '.7z', '.iso', '.pdf', '.doc', '.docx')
+    
+    es_link_directo = any(url.lower().endswith(ext) for ext in EXT_DIRECTAS)
+
+    if "mediafire.com" in url or "mp4upload.com" in url or es_link_directo:
         await wait_msg.edit("🚀 **Host Detectado:** Iniciando descarga directa...")
         
         # Datos ficticios para pasar a procesar_descarga
-        host_name = "Mediafire" if "mediafire" in url else "MP4Upload"
+        if "mediafire.com" in url: host_name = "Mediafire"
+        elif "mp4upload.com" in url: host_name = "MP4Upload"
+        else: host_name = "Enlace Directo"
         temp_data = {
             'id': f"direct_{int(time.time())}", 
             'titulo': f'Archivo {host_name}',
