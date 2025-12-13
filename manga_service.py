@@ -141,6 +141,20 @@ async def get_all_mangas_paginated():
                     author = fields.get('author', {}).get('stringValue', 'Desconocido')
                     cover = fields.get('cover', {}).get('stringValue') or fields.get('image', {}).get('stringValue')
                     
+                    # FALLBACK: Si no hay 'cover' ni 'image' en metadata general, buscar en el capitulo 1 (si existiese en la DB plana)
+                    # Pero get_all_mangas solo mira la coleccion "mangas", no "chapters".
+                    # Intentamos buscar clean_url o similar
+                    if not cover:
+                         # Intento desesperado: buscar cualquier campo que parezca url
+                         for k, v in fields.items():
+                             val = v.get('stringValue', '')
+                             if 'http' in val and ('jpg' in val or 'png' in val or 'webp' in val):
+                                 cover = val
+                                 break
+
+                    if not cover:
+                        print(f"⚠️ Manga sin portada: {title} ({mid})")
+
                     mangas.append({
                         'id': mid,
                         'title': title, # Strip para limpieza
