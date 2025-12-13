@@ -798,6 +798,46 @@ async def analyze(c, m):
         site_name = "X/Twitter"
         if is_facebook: site_name = "Facebook"
         if is_pinterest: site_name = "Pinterest"
+
+        # --- CACHE CHECK (NEW) ---
+        import hashlib
+        # Generar ID único basado en URL
+        url_hash = hashlib.md5(url.encode()).hexdigest()
+        cache_id = f"gallery_{url_hash}"
+        
+        # Intentar recuperar de cache
+        cached_data = await get_cached_file(cache_id, "media_ids")
+        
+        if cached_data:
+            print(f"✨ Gallery Cache Hit: {url}")
+            try:
+                if isinstance(cached_data, list):
+                    # Cache es una lista (Album)
+                    media_group = []
+                    for fid in cached_data:
+                        # Asumimos Photo por defecto para galerías, pero podría ser Video
+                        # Para simplificar cache de X (matoría fotos), probamos InputMediaPhoto
+                        # Si mezclara videos sería más complejo, pero X suele separar.
+                        media_group.append(InputMediaPhoto(fid))
+                    
+                    if media_group:
+                        await c.send_media_group(cid, media_group, reply_to_message_id=m.id)
+                        await wait_msg.delete()
+                        return True
+                else:
+                    # Cache es un solo string (Single file)
+                    # Probamos enviar como foto, si falla, video. Ojo: No sabemos tipo.
+                    # Mejor asumir foto si no se especificó.
+                    try:
+                         await c.send_photo(cid, cached_data, caption=f"✨ {site_name} (Cache)", reply_to_message_id=m.id)
+                    except:
+                         await c.send_video(cid, cached_data, caption=f"✨ {site_name} (Cache)", reply_to_message_id=m.id)
+                    
+                    await wait_msg.delete()
+                    return True
+            except Exception as e:
+                print(f"⚠️ Cache gallery failed: {e}")
+                # Fallback a descarga normal si falla cache
         
         print(f"🐦 Fallback: Detectado {site_name}. Intentando Gallery-DL...")
         # await wait_msg.edit(f"🐦 **No se detectó video.**\n📸 Probando {site_name} (Imágenes)...") # Silenciado a petición del usuario
@@ -821,9 +861,20 @@ async def analyze(c, m):
                     elif is_p_video: return InputMediaVideo(fpath)
                     else: return InputMediaPhoto(fpath)
 
+                # --- LOGICA DE ENVIO Y CAPTURA DE IDs PARA CACHE ---
+                sent_ids = []
+
                 if len(g_files) > 1:
                     media_group = [get_media_item(f) for f in g_files[:10]] 
-                    await c.send_media_group(cid, media_group, reply_to_message_id=m.id)
+                    sent_msgs = await c.send_media_group(cid, media_group, reply_to_message_id=m.id)
+                    
+                    # Capturar IDs
+                    if sent_msgs:
+                        for sm in sent_msgs:
+                            if sm.photo: sent_ids.append(sm.photo.file_id)
+                            elif sm.video: sent_ids.append(sm.video.file_id)
+                            elif sm.document: sent_ids.append(sm.document.file_id)
+
                     if len(g_files) > 10: await c.send_message(cid, f"⚠️ Se enviaron los primeros 10 de {len(g_files)} archivos.")
                 else:
                     fpath = g_files[0]
@@ -835,9 +886,22 @@ async def analyze(c, m):
                         elif is_p_video: cap = f"🎬 {site_name}\n🔗 {url}"
                         else: cap = f"📸 {site_name}\n🔗 {url}"
 
-                    if conf.get('doc_mode'): await c.send_document(cid, fpath, caption=cap, reply_to_message_id=m.id)
-                    elif is_p_video: await c.send_video(cid, fpath, caption=cap, reply_to_message_id=m.id)
-                    else: await c.send_photo(cid, fpath, caption=cap, reply_to_message_id=m.id)
+                    s_msg = None
+                    if conf.get('doc_mode'): s_msg = await c.send_document(cid, fpath, caption=cap, reply_to_message_id=m.id)
+                    elif is_p_video: s_msg = await c.send_video(cid, fpath, caption=cap, reply_to_message_id=m.id)
+                    else: s_msg = await c.send_photo(cid, fpath, caption=cap, reply_to_message_id=m.id)
+                    
+                    if s_msg:
+                        if s_msg.photo: sent_ids.append(s_msg.photo.file_id)
+                        elif s_msg.video: sent_ids.append(s_msg.video.file_id)
+                        elif s_msg.document: sent_ids.append(s_msg.document.file_id)
+
+                # --- GUARDAR EN CACHE ---
+                if sent_ids:
+                    # Si es uno solo, guardamos string. Si son varios, lista.
+                    val_to_save = sent_ids[0] if len(sent_ids) == 1 else sent_ids
+                    await save_cached_file(cache_id, "media_ids", val_to_save, meta={'url': url, 'site': site_name})
+                    print(f"🔥 Gallery Cache Saved: {len(sent_ids)} items")
 
                 await wait_msg.delete()
                 return True
