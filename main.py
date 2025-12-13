@@ -753,6 +753,23 @@ async def analyze(c, m):
     if "facebook.com" in url or "fb.watch" in url:
         await wait_msg.edit("🔄 **Normalizando enlace de Facebook...**")
         url = await resolver_url_facebook(url)
+    
+    # --- AUTO-DOWNLOAD DIRECTO (Mediafire / MP4Upload) ---
+    if "mediafire.com" in url or "mp4upload.com" in url:
+        await wait_msg.edit("🚀 **Host Detectado:** Iniciando descarga directa...")
+        
+        # Datos ficticios para pasar a procesar_descarga
+        host_name = "Mediafire" if "mediafire" in url else "MP4Upload"
+        temp_data = {
+            'id': f"direct_{int(time.time())}", 
+            'titulo': f'Archivo {host_name}',
+            'fast_enabled': conf.get('fast_enabled', True)
+        }
+        
+        # Iniciar descarga inmediatamente (bypass menú)
+        asyncio.create_task(procesar_descarga(c, cid, url, "Archivo", temp_data, m))
+        await wait_msg.delete()
+        return
 
     conf = get_config(cid)
     btns = []
