@@ -754,6 +754,9 @@ async def analyze(c, m):
         await wait_msg.edit("🔄 **Normalizando enlace de Facebook...**")
         url = await resolver_url_facebook(url)
     
+    # LOAD CONFIG FIRST
+    conf = get_config(cid)
+
     # --- AUTO-DOWNLOAD DIRECTO (Mediafire / MP4Upload) ---
     if "mediafire.com" in url or "mp4upload.com" in url:
         await wait_msg.edit("🚀 **Host Detectado:** Iniciando descarga directa...")
@@ -771,7 +774,7 @@ async def analyze(c, m):
         await wait_msg.delete()
         return
 
-    conf = get_config(cid)
+    
     btns = []
     html_links_data = [] 
     info = {}

@@ -335,35 +335,87 @@ async def procesar_descarga(client, chat_id, url, calidad, datos, msg_orig):
                     final = f"{base_name}{ext}"
                     break
         
-        # --- MODO DIRECTO (FAST/MEDIAFIRE PURO) ---
+             # --- MODO DIRECTO (FAST/MEDIAFIRE PURO) ---
         elif is_direct_download or (str(vid_id).startswith("direct_") and HAS_FAST):
              
-             # En modo directo, el nombre final no siempre es MP4. 
-             # Si es mediafire, intentamos adivinar extensión o usar temp name
              temp_out = f"dl_{chat_id}_{ts}_temp"
+             final_temp = os.path.join(DOWNLOAD_DIR, temp_out)
              
-             cookie_file = sel_cookie(url)
-             
-             cmd = [
-                 FAST_PATH if os.path.exists(FAST_PATH) else "aria"+"2c", 
-                 url_descarga,
-                 "-o", f"dl_{chat_id}_{ts}_temp", 
-                 "-d", DOWNLOAD_DIR,
-                 "-x", "16", "-s", "16", "-j", "1", "-k", "1M",
-                 "--user-agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
-                 "--check-certificate=false",
-                 "--allow-overwrite=true",
-                 "--auto-file-renaming=false"
-             ]
-             
-             if yourupload_link:
-                 cmd.extend(["--header", f"Referer: {url}"])
-             
-             if cookie_file:
-                 cmd.extend(["--load-cookies", cookie_file])
+             # FALLBACK: Si no hay aria2c, usar aiohttp (Python nativo)
+             if not HAS_FAST and not shutil.which("aria2c"):
+                 await status.edit(f"⏳ **Descargando (Nativo)...**\n🚀 **Motor:** Python (aiohttp)")
+                 try:
+                     async with aiohttp.ClientSession() as session:
+                         async with session.get(url_descarga) as resp:
+                             if resp.status == 200:
+                                 total_size = int(resp.headers.get('Content-Length', 0))
+                                 downloaded = 0
+                                 start_t = time.time()
+                                 last_edit_t = 0
+                                 
+                                 with open(final_temp, 'wb') as f:
+                                     while True:
+                                         chunk = await resp.content.read(1024*1024) # 1MB chunks
+                                         if not chunk: break
+                                         f.write(chunk)
+                                         downloaded += len(chunk)
+                                         
+                                         # Status update
+                                         now_t = time.time()
+                                         if now_t - last_edit_t > 4:
+                                             last_edit_t = now_t
+                                             pct = f"{int(downloaded/total_size*100)}%" if total_size else "..."
+                                             mb = downloaded / (1024*1024)
+                                             speed = mb / (now_t - start_t) if (now_t - start_t) > 0 else 0
+                                             await status.edit(f"⏳ **Descargando...**\n📊 {pct} | ⚡ {speed:.2f} MB/s")
+                                             
+                                 final = final_temp
+                             else:
+                                 await status.edit(f"❌ Error descarga: {resp.status}")
+                                 return
+                 except Exception as e:
+                      print(f"Native DL Error: {e}")
+                      await status.edit(f"❌ Error interno: {e}")
+                      return
 
-             # Ejecutar
-             process = await asyncio.create_subprocess_exec(*cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+             else:
+                 # ARIA2 BLOCK (Solo si existe)
+                 cmd = [
+                     FAST_PATH if os.path.exists(FAST_PATH) else "aria"+"2c", 
+                     url_descarga,
+                     "-o", temp_out, 
+                     "-d", DOWNLOAD_DIR,
+                     "-x", "16", "-s", "16", "-j", "1", "-k", "1M",
+                     "--user-agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+                     "--check-certificate=false",
+                     "--allow-overwrite=true",
+                     "--auto-file-renaming=false"
+                 ]
+                 
+                 if yourupload_link:
+                     cmd.extend(["--header", f"Referer: {url}"])
+                 
+                 cookie_file = sel_cookie(url)
+                 if cookie_file:
+                     cmd.extend(["--load-cookies", cookie_file])
+
+                 process = await asyncio.create_subprocess_exec(*cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                 
+                 # Loop simple de progreso (Aria2)
+                 start_t = time.time()
+                 while process.returncode is None:
+                     try:
+                         await asyncio.sleep(3)
+                         elapsed = int(time.time() - start_t)
+                         await status.edit(f"⏳ **Descargando (Aria2)...**\n⏱ Tiempo: {elapsed}s")
+                     except: pass
+                     
+                     if process.returncode is not None: break
+                     try: 
+                        await asyncio.wait_for(process.wait(), timeout=0.1)
+                     except: pass
+                 
+                 final = final_temp
              
              # Loop simple de progreso
              start_t = time.time()
