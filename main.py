@@ -127,6 +127,56 @@ async def cb(c, q):
         conf['q_auto'] = None if v == "off" else v
 
     # --- HANDLERS MODO PARTY ---
+    elif data == "menu|mflow":
+        # Disparar Catálogo en Page 0
+        from manga_service import get_all_mangas_paginated
+        
+        await q.answer("🔄 Cargando catálogo...", show_alert=False)
+        mangas = await get_all_mangas_paginated()
+        
+        if not mangas:
+             return await q.answer("⚠️ Catálogo vacío o error de conexión.", show_alert=True)
+        
+        # Guardar en Storage
+        if not url_storage.get(cid): url_storage[cid] = {}
+        url_storage[cid]['catalog_list'] = mangas
+        
+        # Simular navegación a página 0
+        # Reutilizamos lógica de visualización que ya existe en catalog|nav
+        # O llamamos manualmente a la función si la extraemos, pero por ahora hack rápido:
+        # Editamos mensaje para activar el modo catalogo visual
+        
+        # PRECARGA:
+        page = 0
+        current = mangas[page]
+        
+        kb = InlineKeyboardMarkup([
+            [
+                InlineKeyboardButton("⬅️", callback_data=f"catalog|nav|{len(mangas)-1}"),
+                InlineKeyboardButton(f"1 / {len(mangas)}", callback_data="ignore"),
+                InlineKeyboardButton("➡️", callback_data=f"catalog|nav|{page+1}")
+            ],
+            [InlineKeyboardButton("📥 VER MANGA", callback_data=f"catalog|sel|{current['id']}")],
+            [InlineKeyboardButton("🔍 Buscar", callback_data="catalog|search"),
+             InlineKeyboardButton("🔙 Salir", callback_data="menu|main")]
+        ])
+        
+        txt = (f"📚 **Twisted Brody Manga Flow**\n\n"
+               f"📌 **{current['title']}**\n"
+               f"👤 {current['author']}")
+        
+        cover_url = current.get('cover')
+        if cover_url and cover_url.startswith("http"):
+             try:
+                 # Al venir de texto (menú), intentamos editar a foto si se puede, o borrar y mandar foto
+                 await msg.delete()
+                 await c.send_photo(cid, cover_url, caption=txt, reply_markup=kb)
+             except:
+                 await c.send_message(cid, txt, reply_markup=kb)
+        else:
+            await msg.edit_text(txt, reply_markup=kb)
+        return
+
     elif data == "menu|party_on":
         conf['party_mode'] = True
         await msg.edit_text("✂️ **Modo Party Activo**\n\nEnvía un video (archivo) y te preguntaré en cuántas partes cortarlo.", reply_markup=gen_kb(conf))
