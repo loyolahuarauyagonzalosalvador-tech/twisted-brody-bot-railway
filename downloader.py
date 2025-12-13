@@ -37,7 +37,8 @@ async def get_mediafire_link(url):
     """
     try:
         async with aiohttp.ClientSession() as session:
-            async with session.get(url, headers={"User-Agent": "Mozilla/5.0"}) as resp:
+            headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"}
+            async with session.get(url, headers=headers) as resp:
                 if resp.status != 200: return None
                 text = await resp.text()
                 
@@ -210,7 +211,8 @@ async def procesar_descarga(client, chat_id, url, calidad, datos, msg_orig):
                 is_direct_download = True
                 mediafire_link = True
             else:
-                pass 
+                await status.edit("❌ **Error: Mediafire cambió.**\nNo pude sacar el link directo.")
+                return 
 
         # 2. YourUpload Check
         elif "yourupload.com" in url_descarga:
