@@ -9,6 +9,7 @@ from PIL import Image
 from io import BytesIO
 from config import DATA_DIR
 from pyrogram.types import InputMediaPhoto, InputMediaDocument
+from tools_media import progreso
 from firebase_service import get_cached_file, save_cached_file, get_cached_data
 
 FIREBASE_BASE_URL = "https://firestore.googleapis.com/v1/projects/twistedbrody-9d163/databases/(default)/documents"
