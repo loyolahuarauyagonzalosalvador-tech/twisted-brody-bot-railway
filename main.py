@@ -664,9 +664,29 @@ async def analyze(c, m):
             return await wait_msg.edit("⚠️ Link de Manga Flow inválido (Falta #manga/ID).")
             
         manga_id = url.split("#manga/")[1].split("?")[0].strip()
-        await wait_msg.edit("🔍 **Buscando Manga en Firebase...**")
         
-        meta = await get_manga_metadata(manga_id)
+        # 0. OPTIMIZACION: Chequear Cache Metadata + Cover (Instant Menu)
+        # Inicializamos variables CRÍTICAS para evitar UnboundLocalError
+        meta = None
+        cover_fid = None 
+        
+        # cached_data = await get_cached_data(f"manga_{manga_id}")
+        
+        # if cached_data and cached_data.get('meta') and cached_data.get('cover_id'):
+            # # Cache Hit Total!
+            # cm = cached_data['meta']
+            # meta = {
+                # 'id': manga_id,
+                # 'title': cm.get('title', 'Sin Título'),
+                # 'author': cm.get('author', 'Desconocido'),
+                # 'cover': None 
+            # }
+            # cover_fid = cached_data['cover_id']
+            # print(f"✨ Instant Cache Hit for Menu: {manga_id}")
+
+        if not meta:
+            await wait_msg.edit("🔍 **Buscando Manga en Firebase...**")
+            meta = await get_manga_metadata(manga_id)
         
         if not meta:
             return await wait_msg.edit("❌ No se encontró el manga (Error API o ID inválido).")
