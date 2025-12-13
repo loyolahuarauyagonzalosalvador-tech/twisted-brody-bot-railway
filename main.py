@@ -493,6 +493,11 @@ async def start(c, m):
 # --- RECOVER COMMAND REMOVED ---
 # --- SETUP FORWARD LISTENER REMOVED ---
 
+@app.on_message(filters.command("id"))
+async def id_command(c, m):
+    """Muestra el ID del chat actual (útil para configurar DUMP_CHAT_ID)"""
+    await m.reply_text(f"🆔 **ID del Chat:** `{m.chat.id}`")
+
 @app.on_message(filters.command("menu"))
 async def menu_help(c, m):
     help_text = (
