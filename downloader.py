@@ -336,7 +336,7 @@ async def procesar_descarga(client, chat_id, url, calidad, datos, msg_orig):
                     break
         
              # --- MODO DIRECTO (FAST/MEDIAFIRE PURO) ---
-        elif is_direct_download or (str(vid_id).startswith("direct_") and HAS_FAST):
+        elif is_direct_download or str(vid_id).startswith("direct_"):
              
              temp_out = f"dl_{chat_id}_{ts}_temp"
              final_temp = os.path.join(DOWNLOAD_DIR, temp_out)
