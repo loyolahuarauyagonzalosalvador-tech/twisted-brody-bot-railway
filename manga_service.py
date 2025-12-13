@@ -256,10 +256,12 @@ async def process_manga_download(client, chat_id, manga_data, container, quality
                     await client.send_document(chat_id, cached_data_to_use, caption=cap)
                 
                 await status_msg.delete()
+                print(f"✅ Cache Hit Success: {title}")
                 return # EXIT SUCCESS
             except Exception as e:
-                print(f"⚠️ Cache read failed: {e}")
-                # Fallback to download
+                print(f"⚠️ Cache read/send failed: {e}. Fallback to download.")
+                await status_msg.edit(f"⚠️ **Error en memoria.**\nDescargando de nuevo...")
+                # Fallback to download (continue execution below)
 
         # 1. Obtener links (Si no hubo cache válido)
         if not valid_cache: # Solo editar si no acabamos de fallar cache silenciosamente
