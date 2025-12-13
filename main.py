@@ -1150,15 +1150,22 @@ async def analyze(c, m):
             res_key = f"{w}x{h}"
             
             # Cálculo de peso forzado
-            sz = f.get('filesize') or f.get('filesize_approx') or 0
+            is_approx = False
+            sz = f.get('filesize')
+            if not sz:
+                sz = f.get('filesize_approx') or 0
+                if sz > 0: is_approx = True
+            
             if sz == 0:
                 tbr = f.get('tbr') or 0
                 dur = info.get('duration') or 0
                 if tbr > 0 and dur > 0:
                     sz = int((tbr * 1024 * dur) / 8)
+                    is_approx = True
             
+            # Guardamos si es aproximado
             if res_key not in unique_formats or sz > unique_formats[res_key]['size']:
-                unique_formats[res_key] = {'size': sz, 'h': h, 'w': w}
+                unique_formats[res_key] = {'size': sz, 'h': h, 'w': w, 'approx': is_approx}
         
         sorted_fmts = sorted(unique_formats.items(), key=lambda x: x[1]['h'], reverse=True)
 
@@ -1184,6 +1191,7 @@ async def analyze(c, m):
                     
                     sz = int(dur * bitrate * 1024) 
 
+            # Fix: Ensure is_estimated applies too
             sz_text = f"~{format_bytes(sz)}" if is_estimated else format_bytes(sz)
             btns.append([InlineKeyboardButton(f"⚡ Directo {w}x{h} ({sz_text})", callback_data=f"dl|{h}")])
             # Forzamos que 'formats' tenga algo para que downloader sepa qué hacer si se usa lógica de auto
@@ -1195,7 +1203,10 @@ async def analyze(c, m):
                 sz = data['size']
                 h = data['h']
                 w = data['w']
+                is_apx = data.get('approx', False)
+                
                 sz_str = format_bytes(sz)
+                if is_apx: sz_str = f"~{sz_str}"
                 
                 label = "SD"
                 if h >= 2160: label = "4K"
