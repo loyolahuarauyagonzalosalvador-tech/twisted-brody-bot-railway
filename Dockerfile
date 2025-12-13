@@ -1,4 +1,4 @@
-FROM python:3.10-slim
+FROM python:3.11-slim
 
 # Instalar ffmpeg y dependencias del sistema
 # Instalar ffmpeg y utilidades
