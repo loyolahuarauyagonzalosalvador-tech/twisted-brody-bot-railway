@@ -95,6 +95,35 @@ async def get_yourupload_link(url):
         print(f"Error scraping YourUpload: {e}")
     return None
 
+async def get_mp4upload_link(url):
+    """
+    Extracts direct link from MP4Upload using Embed method.
+    """
+    try:
+        # 1. Normalize to Embed URL
+        # Format: https://www.mp4upload.com/o9bguq9od9z8 -> https://www.mp4upload.com/embed-o9bguq9od9z8.html
+        if "embed-" not in url:
+            vid_id = url.split("/")[-1].replace(".html", "")
+            url = f"https://www.mp4upload.com/embed-{vid_id}.html"
+
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+            "Referer": url
+        }
+        
+        async with aiohttp.ClientSession() as session:
+            async with session.get(url, headers=headers) as resp:
+                if resp.status != 200: return None
+                text = await resp.text()
+                
+                # Regex verified: src: "..."
+                match = re.search(r'src:\s*"([^"]+\.mp4)"', text)
+                if match: return match.group(1)
+                
+    except Exception as e:
+        print(f"Error scraping MP4Upload: {e}")
+    return None
+
 async def procesar_descarga(client, chat_id, url, calidad, datos, msg_orig):
     conf = get_config(chat_id)
     vid_id = datos.get('id')
@@ -200,6 +229,7 @@ async def procesar_descarga(client, chat_id, url, calidad, datos, msg_orig):
         is_direct_download = False
         mediafire_link = None
         yourupload_link = None
+        mp4_link = None
         
         # 1. Mediafire Check
         if "mediafire.com" in url_descarga:
@@ -225,6 +255,18 @@ async def procesar_descarga(client, chat_id, url, calidad, datos, msg_orig):
                  yourupload_link = True
              else:
                  pass
+
+        # 2b. MP4Upload Check
+        elif "mp4upload.com" in url_descarga:
+             await status.edit(f"⏳ **MP4Upload Check...**\n🔍 Extrayendo video real...")
+             mp4_link = await get_mp4upload_link(url_descarga)
+             if mp4_link:
+                 url_descarga = mp4_link
+                 engine_name = "MP4Upload (Directo)"
+                 is_direct_download = True
+             else:
+                 await status.edit("❌ **Error: MP4Upload falló.**\nNo pude sacar el video.")
+                 return
 
         # 3. Turbo Check
         usar_turbo = HAS_RE and ".m3u8" in url_descarga and calidad != "mp3" and not mediafire_link and not yourupload_link
@@ -465,6 +507,10 @@ async def procesar_descarga(client, chat_id, url, calidad, datos, msg_orig):
         # Forzar is_video si yt-dlp fue usado exitosamente (generalmente descarga videos), salvo mp3
         if not is_direct_download and calidad != "mp3":
             is_video = True
+
+        # USER REQUEST: Mediafire/MP4Upload always as specific document
+        if mediafire_link or mp4_link:
+             is_video = False
 
         file_size = os.path.getsize(final)
         await status.edit("📝 **Procesando Metadatos...**")

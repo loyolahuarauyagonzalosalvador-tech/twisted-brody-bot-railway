@@ -1049,12 +1049,12 @@ async def analyze(c, m):
 
     # 4. YT-DLP
     async def extraer(target_url, mode="desktop"):
-        # 0. MEDIAFIRE BYPASS
-        if "mediafire.com" in target_url:
-            print(f"📦 Mediafire Detectado (Bypass): {target_url}")
+        # 0. MEDIAFIRE / MP4UPLOAD BYPASS
+        if "mediafire.com" in target_url or "mp4upload.com" in target_url:
+            print(f"📦 Direct Host Detectado (Bypass): {target_url}")
             return {
-                'id': f"mf_{int(time.time())}",
-                'title': 'Archivo Mediafire',
+                'id': f"direct_host_{int(time.time())}",
+                'title': 'Archivo Directo',
                 'url': target_url,
                 'ext': 'mp4',
                 'formats': [],
