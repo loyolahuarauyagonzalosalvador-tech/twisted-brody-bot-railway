@@ -268,12 +268,19 @@ async def procesar_descarga(client, chat_id, url, calidad, datos, msg_orig):
                  await status.edit("❌ **Error: MP4Upload falló.**\nNo pude sacar el video.")
                  return
 
+        # 2c. Eporner Direct Check
+        elif "eporner.com" in url_descarga and "/dload/" in url_descarga:
+             # Limpiar URL (es.eporner -> www.eporner para evitar problemas de certificado/redirección)
+             url_descarga = re.sub(r'https?://\w+\.eporner\.com', 'https://www.eporner.com', url_descarga)
+             engine_name = "Eporner (Directo)"
+             is_direct_download = True
+
         # 3. Turbo Check
         usar_turbo = HAS_RE and ".m3u8" in url_descarga and calidad != "mp3" and not mediafire_link and not yourupload_link
 
         if usar_turbo: 
             engine_name = "Turbo (N_m3u8DL-RE)"
-        elif is_direct_download or (HAS_FAST and not calidad.startswith("html_") and conf.get('fast_enabled', True)):
+        elif is_direct_download or (HAS_FAST and not calidad.startswith("html_") and conf.get('fast_enabled', True) and "eporner" not in url_descarga):
             if not is_direct_download: 
                  engine_name = "Fast (Ultra)"
 
@@ -467,8 +474,11 @@ async def procesar_descarga(client, chat_id, url, calidad, datos, msg_orig):
             cookie_file = sel_cookie(url_descarga)
             if cookie_file: opts['cookiefile'] = cookie_file
 
+            if "eporner" in url_descarga:
+                opts['nocheckcertificate'] = True
+
             # --- FAST: ACELERADOR DE DESCARGAS ---
-            if HAS_FAST and not calidad.startswith("html_") and conf.get('fast_enabled', True):
+            if HAS_FAST and not calidad.startswith("html_") and conf.get('fast_enabled', True) and "eporner" not in url_descarga:
                 print(f"🚀 Usando Fast para: {url_descarga}")
                 opts.update({
                     'external_downloader': FAST_PATH if os.path.exists(FAST_PATH) else 'aria'+'2c',
@@ -537,15 +547,26 @@ async def procesar_descarga(client, chat_id, url, calidad, datos, msg_orig):
             else:
                 # Si no tiene extensión, intentar renombrar con la del link original si existe
                 if not ext:
-                    # Intento muy básico de sacar nombre del url mediafire original
-                    # url: .../file/xyz/Nombre_Archivo.rar/file
-                    possible_name = url.split('/')[-2] if '/file/' in url else "downloaded_file"
+                    # Intento de sacar nombre del url original
+                    # 1. Mediafire: .../file/xyz/Nombre_Archivo.rar/file
+                    # 2. Generic: .../video.mp4
+                    
+                    possible_name = "downloaded_file"
+                    clean_url = url_descarga.split('?')[0]
+                    
+                    if '/file/' in url: 
+                        possible_name = url.split('/')[-2]
+                    elif '.' in clean_url.split('/')[-1]:
+                        possible_name = clean_url.split('/')[-1]
+
                     if '.' in possible_name:
                         new_ext = os.path.splitext(possible_name)[1]
-                        new_final = final + new_ext
-                        os.rename(final, new_final)
-                        final = new_final
-                        ext = new_ext
+                        # Validar que sea una extensión válida (length < 6) para evitar basura
+                        if len(new_ext) < 7:
+                            new_final = final + new_ext
+                            os.rename(final, new_final)
+                            final = new_final
+                            ext = new_ext
                 
                 # YOURUPLOAD FIX: Forzar .mp4 si viene de yourupload y no tiene ext
                 if yourupload_link and not ext:
