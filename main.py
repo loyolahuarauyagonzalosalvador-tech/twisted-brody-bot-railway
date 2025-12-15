@@ -714,6 +714,143 @@ async def party_text_handler(c, m):
     except: pass
     url_storage.pop(cid, None)
 
+# --- NUEVA FUNCIÓN COMPARTIDA: MANGA MENU ---
+async def show_manga_menu(c, m, manga_id, wait_msg=None):
+    cid = m.chat.id
+    conf = get_config(cid)
+    
+    # 0. OPTIMIZACION: Chequear Cache Metadata + Cover (Instant Menu)
+    meta = None
+    cover_fid = None 
+    
+    from firebase_service import get_cached_data
+    cached_data = await get_cached_data(f"manga_{manga_id}")
+    
+    if cached_data and cached_data.get('meta') and cached_data.get('cover_id'):
+        # Cache Hit Total!
+        cm = cached_data['meta']
+        meta = {
+            'id': manga_id,
+            'title': cm.get('title', 'Sin Título'),
+            'author': cm.get('author', 'Desconocido'),
+            'cover': None 
+        }
+        cover_fid = cached_data['cover_id']
+        print(f"✨ Instant Cache Hit for Menu: {manga_id}")
+
+    if not meta:
+        if wait_msg: await wait_msg.edit("🔍 **Buscando Manga en Firebase...**")
+        meta = await get_manga_metadata(manga_id)
+    
+    if not meta:
+        msg_err = "❌ No se encontró el manga (Error API o ID inválido)."
+        if wait_msg: return await wait_msg.edit(msg_err)
+        else:
+             # Respuesta mínima en modo silencio si falla
+             return await c.send_message(cid, msg_err)
+        
+    # Guardar en Storage para el callback
+    url_storage[cid] = {'manga_data': meta}
+    
+    # Borrar mensaje de espera si existe
+    if wait_msg: await wait_msg.delete()
+
+    # --- AUTO MODE CHECK ---
+    # Si Auto = Max, descargamos ZIP Original directo
+    if conf.get('q_auto') == 'max':
+         status_msg = await c.send_message(cid, f"⚙️ **Auto-Max detectado:** Iniciando descarga ZIP Original...")
+         # Start download directly
+         task = asyncio.create_task(process_manga_download(
+            c, cid, meta, 'zip', 'original', status_msg, 
+            doc_mode=conf.get('doc_mode', False),
+            group_mode=conf.get('group_mode', True)
+         ))
+         add_active(cid, status_msg.id, task)
+         task.add_done_callback(lambda t: remove_active(cid, status_msg.id))
+         return
+    # -----------------------
+    
+    kb = InlineKeyboardMarkup([
+        [InlineKeyboardButton("📦 Descargar ZIP", callback_data="manga_sel|zip"),
+         InlineKeyboardButton("📄 Descargar PDF", callback_data="manga_sel|pdf")],
+        [InlineKeyboardButton("🖼 Ver Imágenes", callback_data="manga_sel|img")],
+        [InlineKeyboardButton("🔙 Cancelar", callback_data="cancel")]
+    ])
+    
+    txt = (f"📚 **Manga Encontrado**\n\n"
+           f"📌 **Título:** {meta['title']}\n"
+           f"👤 **Autor:** {meta['author']}\n\n"
+           f"Elige el tipo de archivo:")
+    
+    valid_cover = meta.get('cover') and meta['cover'].startswith("http")
+    
+    # --- SMART COVER FALLBACK ---
+    # Si no hay portada explícita, usar la primera página del Cap 1
+    if not valid_cover:
+         try:
+             # get_manga_chapters is imported globally? Checked file, it is in line 20.
+             chapters = await get_manga_chapters(manga_id)
+             if chapters:
+                 first_ch = chapters[0]
+                 # Try original then webp
+                 if first_ch.get('original'):
+                     meta['cover'] = first_ch['original'][0]
+                     valid_cover = True
+                 elif first_ch.get('webp'):
+                     meta['cover'] = first_ch['webp'][0]
+                     valid_cover = True
+                 
+                 # Actualizar storage con la nueva cover
+                 url_storage[cid]['manga_data'] = meta
+         except: pass
+
+    # 0. CHECK CACHE FOR COVER
+    sent_msg = None
+    
+    if cover_fid:
+        try:
+            sent_msg = await c.send_photo(cid, cover_fid, caption=txt, reply_markup=kb)
+        except Exception as e:
+            print(f"⚠️ Cache cover failed: {e}")
+            cover_fid = None
+
+    if not cover_fid and meta.get('cover'):
+         # FIX: Descargar imagen localmente
+         try:
+             async with aiohttp.ClientSession() as session:
+                 async with session.get(meta['cover']) as resp:
+                     if resp.status == 200:
+                         photo_bytes = BytesIO(await resp.read())
+                         photo_bytes.name = "cover.jpg"
+                         sent_msg = await c.send_photo(cid, photo_bytes, caption=txt, reply_markup=kb)
+                         
+                         # SAVE CACHE
+                         if sent_msg and sent_msg.photo:
+                             await save_cached_file(f"manga_{manga_id}", "cover_id", sent_msg.photo.file_id, meta={'title': meta['title'], 'author': meta['author']})
+                     else:
+                         # Fallback si falla descarga (403/404)
+                           await c.send_message(cid, txt, reply_markup=kb)
+         except Exception as e:
+             print(f"⚠️ Error enviando cover {meta['cover']}: {e}")
+             await c.send_message(cid, txt, reply_markup=kb)
+    
+    if not sent_msg:
+         if not meta.get('cover') and not cover_fid:
+              await c.send_message(cid, txt, reply_markup=kb)
+
+# --- ID HANDLER SILENCIOSO ---
+@app.on_message(filters.regex(r"^[a-zA-Z0-9]{20}$"))
+async def direct_manga_id(c, m):
+    cid = m.chat.id
+    # Anti-spam
+    ok, err = can_download(cid)
+    if not ok: return
+    
+    url_storage.pop(cid, None)
+    
+    manga_id = m.text.strip()
+    await show_manga_menu(c, m, manga_id, wait_msg=None)
+
 @app.on_message(filters.text & (filters.regex("http") | filters.regex("www")))
 async def analyze(c, m):
     cid = m.chat.id
@@ -783,124 +920,8 @@ async def analyze(c, m):
             
         manga_id = url.split("#manga/")[1].split("?")[0].strip()
         
-        # 0. OPTIMIZACION: Chequear Cache Metadata + Cover (Instant Menu)
-        # Inicializamos variables CRÍTICAS para evitar UnboundLocalError
-        meta = None
-        cover_fid = None 
-        
-        from firebase_service import get_cached_data
-        cached_data = await get_cached_data(f"manga_{manga_id}")
-        
-        if cached_data and cached_data.get('meta') and cached_data.get('cover_id'):
-            # Cache Hit Total!
-            cm = cached_data['meta']
-            meta = {
-                'id': manga_id,
-                'title': cm.get('title', 'Sin Título'),
-                'author': cm.get('author', 'Desconocido'),
-                'cover': None 
-            }
-            cover_fid = cached_data['cover_id']
-            print(f"✨ Instant Cache Hit for Menu: {manga_id}")
-
-        if not meta:
-            await wait_msg.edit("🔍 **Buscando Manga en Firebase...**")
-            meta = await get_manga_metadata(manga_id)
-        
-        if not meta:
-            return await wait_msg.edit("❌ No se encontró el manga (Error API o ID inválido).")
-            
-        # Guardar en Storage para el callback
-        url_storage[cid] = {'manga_data': meta}
-        
-        # Borrar mensaje de espera
-        await wait_msg.delete()
-
-        # --- AUTO MODE CHECK ---
-        # Si Auto = Max, descargamos ZIP Original directo
-        if conf.get('q_auto') == 'max':
-             status_msg = await c.send_message(cid, f"⚙️ **Auto-Max detectado:** Iniciando descarga ZIP Original...")
-             # Start download directly
-             task = asyncio.create_task(process_manga_download(
-                c, cid, meta, 'zip', 'original', status_msg, 
-                doc_mode=conf.get('doc_mode', False),
-                group_mode=conf.get('group_mode', True)
-             ))
-             add_active(cid, status_msg.id, task)
-             task.add_done_callback(lambda t: remove_active(cid, status_msg.id))
-             return
-        # -----------------------
-        
-        kb = InlineKeyboardMarkup([
-            [InlineKeyboardButton("📦 Descargar ZIP", callback_data="manga_sel|zip"),
-             InlineKeyboardButton("📄 Descargar PDF", callback_data="manga_sel|pdf")],
-            [InlineKeyboardButton("🖼 Ver Imágenes", callback_data="manga_sel|img")],
-            [InlineKeyboardButton("🔙 Cancelar", callback_data="cancel")]
-        ])
-        
-        txt = (f"📚 **Manga Encontrado**\n\n"
-               f"📌 **Título:** {meta['title']}\n"
-               f"👤 **Autor:** {meta['author']}\n\n"
-               f"Elige el tipo de archivo:")
-        
-        valid_cover = meta.get('cover') and meta['cover'].startswith("http")
-        
-        # --- SMART COVER FALLBACK ---
-        # Si no hay portada explícita, usar la primera página del Cap 1
-        if not valid_cover:
-             try:
-                 chapters = await get_manga_chapters(manga_id)
-                 if chapters:
-                     first_ch = chapters[0]
-                     # Try original then webp
-                     if first_ch.get('original'):
-                         meta['cover'] = first_ch['original'][0]
-                         valid_cover = True
-                     elif first_ch.get('webp'):
-                         meta['cover'] = first_ch['webp'][0]
-                         valid_cover = True
-                     
-                     # Actualizar storage con la nueva cover
-                     url_storage[cid]['manga_data'] = meta
-             except: pass
-
-        # 0. CHECK CACHE FOR COVER (Already checked above, but valid_cover flag needed)
-        sent_msg = None
-        
-        if cover_fid:
-            try:
-                sent_msg = await c.send_photo(cid, cover_fid, caption=txt, reply_markup=kb)
-            except Exception as e:
-                print(f"⚠️ Cache cover failed: {e}")
-                cover_fid = None
-
-        if not cover_fid and meta.get('cover'):
-             # FIX: Descargar imagen localmente para evitar WebpageMediaEmpty o errores de URL de Telegram
-             try:
-                 async with aiohttp.ClientSession() as session:
-                     async with session.get(meta['cover']) as resp:
-                         if resp.status == 200:
-                             photo_bytes = BytesIO(await resp.read())
-                             photo_bytes.name = "cover.jpg" # Ayuda a Pyrogram a detectar formato
-                             sent_msg = await c.send_photo(cid, photo_bytes, caption=txt, reply_markup=kb)
-                             
-                             # SAVE CACHE
-                             if sent_msg and sent_msg.photo:
-                                 # Guardar cover Y metadata para futuro "Instant Menu"
-                                 await save_cached_file(f"manga_{manga_id}", "cover_id", sent_msg.photo.file_id, meta={'title': meta['title'], 'author': meta['author']})
-                         else:
-                             # Fallback si falla descarga (403/404)
-                               await c.send_message(cid, txt, reply_markup=kb)
-             except Exception as e:
-                 print(f"⚠️ Error enviando cover {meta['cover']}: {e}")
-                 await c.send_message(cid, txt, reply_markup=kb)
-        
-        if not sent_msg: # Fallback final
-             # Si no se envió nada (ni cover cacheado ni descargado)
-             # Ya se mandó mensaje de error arriba? No, en el else del status 200 y en except.
-             # Pero si cover_fid falló y no había meta['cover'] (caso raro)
-             pass
-             
+        # Llamar a la lógica compartida
+        await show_manga_menu(c, m, manga_id, wait_msg=wait_msg)
         return
 
     # --- FUNCIÓN INTERNAL: FALLBACK GALERÍA ---
