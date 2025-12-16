@@ -26,6 +26,9 @@ try:
 except:
     DUMP_CHAT_ID = None 
 
+# Canal de Base de Datos (Respaldo)
+DATABASE_CHANNEL = -1003688499156 
+
 # ==== Cookie map ====
 # Ahora apuntan a la carpeta cookies/
 COOKIE_MAP = {

@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import aiohttp
 from pyrogram import enums
-from config import LIMIT_2GB, HAS_FAST, DOWNLOAD_DIR, TOOLS_DIR, FAST_PATH
+from config import LIMIT_2GB, HAS_FAST, DOWNLOAD_DIR, TOOLS_DIR, FAST_PATH, DATABASE_CHANNEL
 from database import get_config, downloads_db, guardar_db, add_active, remove_active
 from utils import sel_cookie, traducir_texto
 from tools_media import get_thumb, get_meta, get_audio_dur, progreso
@@ -674,6 +674,14 @@ async def procesar_descarga(client, chat_id, url, calidad, datos, msg_orig):
             except Exception as e:
                 print(f"❌ Error subiendo parte {i+1}: {e}")
                 await client.send_message(chat_id, f"❌ Error al subir parte {i+1}: {e}")
+
+            # --- BACKUP CHANNEL FORWARDING ---
+            if res and DATABASE_CHANNEL:
+                try:
+                    # Reenviar al canal de base de datos
+                    await res.forward(DATABASE_CHANNEL)
+                except Exception as e_bk:
+                    print(f"⚠️ Error forwarding to backup channel: {e_bk}")
 
             # Guardar en Firebase (y DB local si se quiere, por ahora solo Firebase)
             if res and vid_id and not calidad.startswith("html_") and not is_split and "m3u8" not in url:
