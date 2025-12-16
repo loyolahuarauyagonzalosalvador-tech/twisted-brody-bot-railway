@@ -688,13 +688,25 @@ async def procesar_descarga(client, chat_id, url, calidad, datos, msg_orig):
             # Intentamos enviar al canal de respaldo SI EXISTE, pero sin bloquear ni fallar de verdad.
             async def safe_backup_task(msg_res):
                 try:
-                     bot_conf = await get_bot_config()
-                     bk_id = bot_conf.get('backup_channel_id')
-                     if bk_id:
-                         await msg_res.forward(bk_id)
-                         # print(f"✅ Backup enviado a {bk_id}") # DEBUG OFF
-                except:
-                     pass # Silencio absoluto si falla
+                    bot_conf = await get_bot_config()
+                    # Prioridad: Config en DB > Config en Variable de Entorno > Hardcoded
+                    bk_id = bot_conf.get('backup_channel_id')
+                    
+                    # Fallback a variable de entorno si no está en DB
+                    if not bk_id:
+                        from config import DATABASE_CHANNEL
+                        bk_id = DATABASE_CHANNEL
+
+                    if bk_id:
+                        # Asegurar que sea int si es posible
+                        try: bk_id = int(bk_id)
+                        except: pass
+                        
+                        await msg_res.forward(bk_id)
+                        print(f"✅ Backup enviado a {bk_id}")
+                except Exception as e:
+                    print(f"⚠️ Backup Error: {e}") # Ya no es silencioso en consola
+                    pass
 
             if res:
                  asyncio.create_task(safe_backup_task(res))
