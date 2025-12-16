@@ -834,7 +834,19 @@ async def menu_help(c, m):
         "⚙️ **Auto (Máx/Mín/Desact.)**\n"
         "• **Máx:** Descarga automática la MEJOR calidad.\n"
         "• **Mín:** Descarga automática la calidad más LIGERA.\n"
-        "• **Desact.:** Pregunta siempre qué calidad descargar."
+        "• **Desact.:** Pregunta siempre qué calidad descargar.\n\n"
+        "➖➖➖➖➖➖➖➖➖➖\n\n"
+        "⌨️ **LISTA DE COMANDOS**\n\n"
+        "🔹 **Comandos Públicos:**\n"
+        "• `/start` - Inicia el bot y muestra el menú principal.\n"
+        "• `/menu` - Muestra esta guía de ayuda.\n"
+        "• `/id` - Muestra el ID numérico de este chat.\n"
+        "• `/user` - Muestra tu perfil de usuario y estadísticas básicas.\n"
+        "• `/cancel` - Cancela todas tus descargas activas.\n\n"
+        "👑 **Solo Creador (Owner):**\n"
+        "• `/setsudo [ID]` - Otorga permisos de administrador a un usuario.\n"
+        "• `/setbackup` - Configura el canal de respaldo (Base de Datos).\n"
+        "• `/warmup` - Escanea y cachea las portadas de los mangas.\n"
     )
     await m.reply_text(help_text)
 
