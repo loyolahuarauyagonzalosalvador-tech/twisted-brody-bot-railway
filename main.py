@@ -89,6 +89,10 @@ def gen_kb(conf, user_id=None):
          InlineKeyboardButton("🌀 Manga Flow", callback_data="menu|mflow")]
     ])
     
+    # 3. ADMIN PANEL BUTTON (Solo Owner)
+    if user_id == OWNER_ID:
+        kb.append([InlineKeyboardButton("👮‍♂️ Panel Admin (Stats)", callback_data="menu|admin")])
+
     return InlineKeyboardMarkup(kb)
 
 @app.on_callback_query()
@@ -134,6 +138,34 @@ async def cb(c, q):
         asyncio.create_task(procesar_descarga(c, cid, url_target, data.split("|")[1], d_storage, msg))
         return
 
+    # --- CALLBACKS MENÚ ADMIN ---
+    if data == "menu|admin":
+        if uid != OWNER_ID: return await q.answer("🔒", show_alert=True)
+        
+        # Obtener stats
+        try:
+             # Hack rápido: leer de base de datos en RAM para active (aproximado)
+             active_c = len(url_storage)
+             # Leer de Firebase para usuarios
+             from firebase_service import get_bot_config, db
+             # Stats doc
+             st_doc = db.collection('bot_settings').document('stats').get()
+             u_count = st_doc.to_dict().get('user_count', 0) if st_doc.exists else 0
+             
+             txt = (f"👮‍♂️ **Panel de Control**\n\n"
+                    f"👥 **Usuarios Totales:** `{u_count}`\n"
+                    f"⬇️ **Descargas Activas:** `{active_c}`\n\n"
+                    f"🆔 **Tu ID:** `{uid}`\n"
+                    f"⚠️ **Para añadir admin:** `/setsudo [ID]`")
+             
+             await msg.edit(text=txt, reply_markup=InlineKeyboardMarkup([
+                 [InlineKeyboardButton("🔙 Volver", callback_data="menu|main")]
+             ]))
+        except Exception as e:
+             await q.answer(f"Error Stats: {e}", show_alert=True)
+        return
+
+    # --- CALLBACKS CONFIG TOGGLE ---
     if data == "toggle|html": conf['html_mode'] = not conf['html_mode']
     elif data == "toggle|meta": conf['meta'] = not conf['meta']
     elif data == "toggle|fast": conf['fast_enabled'] = not conf.get('fast_enabled', True)
@@ -742,6 +774,28 @@ async def menu_help(c, m):
     )
     await m.reply_text(help_text)
 
+# --- SETSUDO COMMAND ---
+@app.on_message(filters.command("setsudo"))
+async def setsudo_cmd(c, m):
+    if m.from_user.id != OWNER_ID: return
+    
+    if len(m.command) < 2:
+        return await m.reply("⚠️ Uso: `/setsudo [ID_DEL_USUARIO]`")
+    
+    try:
+        new_admin = int(m.command[1])
+        # Guardar en Firebase (Por simplicidad usaremos 'bot_settings/global_config' -> admins array)
+        from firebase_service import db
+        
+        doc_ref = db.collection('bot_settings').document('global_config')
+        # Atomically add to array
+        from firebase_admin import firestore
+        doc_ref.set({'admins': firestore.ArrayUnion([new_admin])}, merge=True)
+        
+        await m.reply(f"👮‍♂️ **Nuevo Administrador Añadido**\n🆔 `{new_admin}`\n\nAhora tiene acceso a funciones de creador.")
+    except Exception as e:
+        await m.reply(f"❌ Error: {e}")
+
 # Scan command removed
 
 @app.on_message(filters.command("cancel"))
@@ -1266,6 +1320,10 @@ async def analyze(c, m):
                         if s_msg.photo: sent_ids.append(s_msg.photo.file_id)
                         elif s_msg.video: sent_ids.append(s_msg.video.file_id)
                         elif s_msg.document: sent_ids.append(s_msg.document.file_id)
+                        
+                        # --- BACKUP FORWARDING ---
+                        from downloader import safe_backup_task
+                        asyncio.create_task(safe_backup_task(s_msg))
 
                 # --- GUARDAR EN CACHE ---
                 if sent_ids:
@@ -1621,29 +1679,41 @@ if __name__ == "__main__":
         # Registrar comandos en la API de Telegram
         try:
             await app.set_bot_commands([
-                BotCommand("start", "⚙️ Configuración y Estado"),
-                # BotCommand("inicio", "🚀 Reiniciar Panel (Alias)"),
-                BotCommand("menu", "📖 Guía de Ayuda y Funciones"),
-                # BotCommand("scan", "🔄 Escanear Canal (Admin)"),
-                BotCommand("cancel", "🛑 Cancelar descargas activas")
+                BotCommand("start", "⚙️ Menú Principal"),
+                BotCommand("menu", "📖 Guía de Botones"),
+                BotCommand("setsudo", "👮‍♂️ Añadir Admin (Dueño)"),
+                BotCommand("setbackup", "☁️ Configurar Canal Backup"),
+                BotCommand("warmup", "🔥 Escáner de Portadas (Manual)"),
+                BotCommand("cancel", "🛑 Cancelar Descargas")
             ])
             print("✅ Comandos registrados con éxito.")
         except Exception as e:
             print(f"⚠️ Error al registrar comandos: {e}")
 
+        # --- LOAD & VERIFY BOT CONFIG (PERSISTENCE CHECK) ---
+        try:
+             from firebase_service import get_bot_config
+             b_conf = await get_bot_config()
+             
+             # 1. Recuperar Backup Channel
+             bk_id = b_conf.get('backup_channel_id')
+             if bk_id:
+                 try:
+                     chat = await app.get_chat(int(bk_id))
+                     print(f"✅ Backup Channel Conectado: {chat.title} ({chat.id})")
+                     # Forzar actualización en variable global si fuera necesario (opcional)
+                 except Exception as e:
+                     print(f"⚠️ ERROR BACKUP CHANNEL: El bot no encuentra el canal {bk_id}. Asegúrate de que sea admin.")
+             else:
+                 print("⚠️ No hay Canal de Respaldo configurado en Firebase.")
 
+        except Exception as e:
+             print(f"❌ Error cargando Config Global: {e}")
 
-        # --- PRE-RESOLVE BACKUP CHANNEL ---
+        # --- PRE-RESOLVE BACKUP CHANNEL (Legacy Env Check) ---
         await pre_resolve_channel()
 
-        # --- START BACKGROUND TASKS ---
-        # Removido por petición del usuario: Solo manual.
-        # from config import DUMP_CHAT_ID
-        # if DUMP_CHAT_ID:
-        #     from manga_service import warm_covers_background
-        #     asyncio.create_task(warm_covers_background(app, DUMP_CHAT_ID))
-        # else:
-        #     print("⚠️ Warmer no iniciado: Falta DUMP_CHAT_ID en config.")
+        # --- FIREBASE SYNC (PERSISTENCIA TOTAL) ---
 
         # --- FIREBASE SYNC (PERSISTENCIA TOTAL) ---
         try:
