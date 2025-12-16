@@ -676,27 +676,31 @@ async def procesar_descarga(client, chat_id, url, calidad, datos, msg_orig):
                 await client.send_message(chat_id, f"❌ Error al subir parte {i+1}: {e}")
 
             # --- BACKUP CHANNEL FORWARDING ---
-            if res and DATABASE_CHANNEL:
+            # DB_CHANNEL DYNAMIC LOADER
+            bot_conf = await get_bot_config()
+            backup_cid = bot_conf.get('backup_channel_id', DATABASE_CHANNEL)
+            
+            if res and backup_cid:
                 try:
                     # Intento 1: Forward normal
-                    await res.forward(DATABASE_CHANNEL)
+                    await res.forward(backup_cid)
                 except Exception as e_bk:
                     print(f"⚠️ Error forwarding to backup channel: {e_bk}")
                     
                     # Intento 2: Copy Message
                     try:
-                        await res.copy(DATABASE_CHANNEL)
+                        await res.copy(backup_cid)
                     except Exception as e_bk2:
                         print(f"⚠️ Copy failed: {e_bk2}")
                         
                         # Intento 3: Force Resolve Peer (Si es PeerInvalid)
                         try:
-                             print(f"🔄 Intentando resolver canal {DATABASE_CHANNEL}...")
-                             chat_info = await client.get_chat(DATABASE_CHANNEL)
+                             print(f"🔄 Intentando resolver canal {backup_cid}...")
+                             chat_info = await client.get_chat(backup_cid)
                              await res.forward(chat_info.id)
                         except Exception as e_bk3:
                              # Notificar al usuario (DEBUG)
-                             await client.send_message(chat_id, f"⚠️ **Backup Error Total:**\nNo se pudo enviar al canal {DATABASE_CHANNEL}.\n\n1️⃣ Forward: {e_bk}\n2️⃣ Copy: {e_bk2}\n3️⃣ Resolve: {e_bk3}")
+                             await client.send_message(chat_id, f"⚠️ **Backup Error Total:**\nNo se pudo enviar al canal {backup_cid}.\n\n1️⃣ Forward: {e_bk}\n2️⃣ Copy: {e_bk2}\n3️⃣ Resolve: {e_bk3}")
 
             # Guardar en Firebase (y DB local si se quiere, por ahora solo Firebase)
             if res and vid_id and not calidad.startswith("html_") and not is_split and "m3u8" not in url:

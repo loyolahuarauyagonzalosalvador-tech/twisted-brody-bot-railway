@@ -102,3 +102,32 @@ async def save_cached_file(video_id, quality, file_id, meta=None):
         print(f"🔥 [Firebase] Cache guardado: {video_id} [{quality}]")
     except Exception as e:
         print(f"❌ [Firebase] Error guardando cache: {e}")
+
+async def get_bot_config():
+    """
+    Obtiene la configuración global del bot (ej: canal de backup).
+    Retorna un dict con las keys.
+    """
+    if not db: return {}
+    try:
+        doc = db.collection('bot_settings').document('global_config').get()
+        if doc.exists:
+            return doc.to_dict()
+        return {}
+    except Exception as e:
+        print(f"⚠️ [Firebase] Error leyendo config global: {e}")
+        return {}
+
+async def save_bot_config(key, value):
+    """
+    Guarda una key especifica en la configuración global.
+    """
+    if not db: return False
+    try:
+        doc_ref = db.collection('bot_settings').document('global_config')
+        doc_ref.set({key: value}, merge=True)
+        print(f"🔥 [Firebase] Config guardada: {key} = {value}")
+        return True
+    except Exception as e:
+        print(f"❌ [Firebase] Error guardando config global: {e}")
+        return False
