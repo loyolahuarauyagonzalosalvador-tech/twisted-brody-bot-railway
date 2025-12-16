@@ -38,10 +38,7 @@ async def pre_resolve_channel():
             print(f"❌ Error accessing Backup Channel: {e}")
             print("⚠️ Make sure the bot is an ADMIN in the channel.")
 
-# Hook startup to resolve channel
-@app.on_start
-async def on_start_hook(c):
-    await pre_resolve_channel()
+# Hook startup removed (Manual call in start_bot)
 
 # --- MENÚ PRINCIPAL ---
 def gen_kb(conf):
@@ -1392,6 +1389,11 @@ if __name__ == "__main__":
             print("✅ Comandos registrados con éxito.")
         except Exception as e:
             print(f"⚠️ Error al registrar comandos: {e}")
+
+
+
+        # --- PRE-RESOLVE BACKUP CHANNEL ---
+        await pre_resolve_channel()
 
         # --- START BACKGROUND TASKS ---
         from config import DUMP_CHAT_ID
