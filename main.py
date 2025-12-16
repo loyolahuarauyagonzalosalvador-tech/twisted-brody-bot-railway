@@ -505,77 +505,88 @@ async def start(c, m):
     except Exception as e:
         print(f"⚠️ Error setting menu button: {e}")
     
-    # REGISTRO DE USUARIO Y BIENVENIDA
-    # Registramos igual para tener datos, pero la respuesta varía.
-    is_new, user_count, name_changed = await register_user(
-        m.from_user.id, 
-        m.from_user.first_name, 
-        m.from_user.username
-    )
-    
-    uid = m.from_user.id
-    fname = m.from_user.first_name
+    # WRAP WHOLE LOGIC TO PREVENT CRASHES
+    try:
+        # REGISTRO DE USUARIO Y BIENVENIDA
+        # Registramos igual para tener datos, pero la respuesta varía.
+        is_new, user_count, name_changed = await register_user(
+            m.from_user.id, 
+            m.from_user.first_name, 
+            m.from_user.username
+        )
+        
+        uid = m.from_user.id
+        fname = m.from_user.first_name
 
-    # --- LÓGICA CREADOR ---
-    if uid == OWNER_ID:
-        if name_changed:
-            await m.reply(f"👀 **¡Vaya! Te cambiaste el nombre, qué bueno. Un gusto, {fname}.**")
+        # --- LÓGICA CREADOR ---
+        if uid == OWNER_ID:
+            if name_changed:
+                await m.reply(f"👀 **¡Vaya! Te cambiaste el nombre, qué bueno. Un gusto, {fname}.**")
+            else:
+                # Validar si ya saludamos hoy
+                from datetime import datetime
+                today_str = datetime.now().strftime("%Y-%m-%d")
+                
+                # Usamos la config local cargada (get_config) que ya tiene datos de FB
+                u_conf = get_config(m.chat.id)
+                last_greet = u_conf.get('last_greeting_date')
+                
+                if last_greet != today_str:
+                    # SALUDAR
+                    try:
+                        await m.reply_photo(
+                            photo=os.path.join(BASE_DIR, "icons", "@twistedbrody.png"),
+                            caption=f"👋 **Hola Creador, un gusto.**\n\n¿Qué quieres hacer hoy? 🫡",
+                        )
+                        await asyncio.sleep(1)
+                        
+                        # Actualizar fecha y guardar
+                        u_conf['last_greeting_date'] = today_str
+                        from firebase_service import save_user_config_fb
+                        await save_user_config_fb(m.chat.id, u_conf)
+                        
+                    except: pass
+                else:
+                    # Ya saludamos hoy, no hacemos nada extra, pasamos directo al menu
+                    pass
+                
+        # --- LÓGICA USUARIO NORMAL ---
         else:
-            # Validar si ya saludamos hoy
-            from datetime import datetime
-            today_str = datetime.now().strftime("%Y-%m-%d")
-            
-            # Usamos la config local cargada (get_config) que ya tiene datos de FB
-            u_conf = get_config(m.chat.id)
-            last_greet = u_conf.get('last_greeting_date')
-            
-            if last_greet != today_str:
-                # SALUDAR
+            # 1. BIENVENIDA NUEVOS
+            if is_new:
                 try:
                     await m.reply_photo(
                         photo=os.path.join(BASE_DIR, "icons", "@twistedbrody.png"),
-                        caption=f"👋 **Hola Creador, un gusto.**\n\n¿Qué quieres hacer hoy? 🫡",
+                        caption=f"👋 **¡Hola {m.from_user.mention}!**\n\n🎉 Eres el usuario número **#{user_count}**.\n\n⚡ Bienvenido a **Twisted Brody Bot Pro**.",
                     )
-                    await asyncio.sleep(1)
-                    
-                    # Actualizar fecha y guardar
-                    u_conf['last_greeting_date'] = today_str
-                    from firebase_service import save_user_config_fb
-                    await save_user_config_fb(m.chat.id, u_conf)
-                    
-                except: pass
-            else:
-                # Ya saludamos hoy, no hacemos nada extra, pasamos directo al menu
-                pass
-            
-    # --- LÓGICA USUARIO NORMAL ---
-    else:
-        # 1. BIENVENIDA NUEVOS
-        if is_new:
-            try:
-                await m.reply_photo(
-                    photo=os.path.join(BASE_DIR, "icons", "@twistedbrody.png"),
-                    caption=f"👋 **¡Hola {m.from_user.mention}!**\n\n🎉 Eres el usuario número **#{user_count}**.\n\n⚡ Bienvenido a **Twisted Brody Bot Pro**.",
-                )
-                await asyncio.sleep(1.5)
-            except Exception as e:
-                print(f"⚠️ Error enviando bienvenida: {e}")
+                    await asyncio.sleep(1.5)
+                except Exception as e:
+                    print(f"⚠️ Error enviando bienvenida: {e}")
 
-        # 2. DETECCIÓN CAMBIO DE NOMBRE
-        elif name_changed:
-            await m.reply(f"👀 **¡Vaya, cambiaste tu nombre usuario ! Actualizado.**")
+            # 2. DETECCIÓN CAMBIO DE NOMBRE
+            elif name_changed:
+                await m.reply(f"👀 **¡Vaya, cambiaste tu nombre usuario ! Actualizado.**")
+
+    except Exception as ex:
+        print(f"⚠️ Error crítico en lógica de Bienvenida: {ex}")
+        # NO RE-RAISE, para que al menos salga el menú
 
     # 3. MENÚ PRINCIPAL (SIEMPRE SE MUESTRA DESPUÉS)
     # Para el creador el menu tambien sale, pero el mensaje anterior fue distinto.
     
+    uid = m.from_user.id # Asegurar variable
     menu_caption = "⚙️ **Configuración Bot Pro**"
     if uid == OWNER_ID: menu_caption = "⚙️ **Panel de Control (Modo Dios)**"
 
-    await m.reply_photo(
-        photo=os.path.join(BASE_DIR, "icons", "@twistedbrody.png"),
-        caption=menu_caption,
-        reply_markup=gen_kb(get_config(m.chat.id))
-    )
+    try:
+        await m.reply_photo(
+            photo=os.path.join(BASE_DIR, "icons", "@twistedbrody.png"),
+            caption=menu_caption,
+            reply_markup=gen_kb(get_config(m.chat.id))
+        )
+    except Exception as e:
+         await m.reply(menu_caption, reply_markup=gen_kb(get_config(m.chat.id)))
+         print(f"⚠️ Error enviando menú foto (fallback texto): {e}")
 
 # --- SET CONFIGURATION COMMANDS ---
 @app.on_message(filters.command("setbackup"))
