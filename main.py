@@ -53,8 +53,8 @@ def gen_kb(conf):
 
 
 
-    c_html = "🟢" if conf['html_mode'] else "🔴"
-    c_meta = "🟢" if conf['meta'] else "🔴"
+    c_html = "🟢" if conf.get('html_mode') else "🔴"
+    c_meta = "🟢" if conf.get('meta') else "🔴"
     lang_flag = "🇪🇸" if conf.get('lang', 'es') == 'es' else "🇺🇸"
     
     txt_auto = "Desact."
