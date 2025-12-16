@@ -823,6 +823,7 @@ async def menu_help(c, m):
         "👑 **Solo Creador (Owner):**\n"
         "• `/setsudo [ID]` - Otorga permisos de administrador a un usuario.\n"
         "• `/setbackup` - Configura el canal de respaldo (Base de Datos).\n"
+        "• `/backup_mangas` - Respaldo Masivo Inteligente (ZIPs).\n"
         "• `/warmup` - Escanea y cachea las portadas de los mangas.\n"
     )
     await m.reply_text(help_text)
@@ -877,6 +878,86 @@ async def warmup_cmd(c, m):
     from manga_service import warm_covers_background
     # Ejecutamos como tarea de fondo para no bloquear
     asyncio.create_task(warm_covers_background(c, DUMP_CHAT_ID, single_run=True))
+
+# --- BACKUP MANGAS COMMAND (ZIP MASTER) ---
+@app.on_message(filters.command("backup_mangas"))
+async def backup_mangas_cmd(c, m):
+    """Respalda TODOS los mangas en el canal de Backup (Formato ZIP Maestro)."""
+    
+    # 1. Security Check
+    if m.from_user.id != OWNER_ID:
+        return await m.reply("❌ Acceso Denegado\nEste comando es exclusivo para el Creador.")
+    
+    # 2. Config Check
+    conf = await get_bot_config()
+    bk_id = conf.get('backup_channel_id')
+    if not bk_id:
+        return await m.reply("❌ **Error:** No has configurado un canal de respaldo.\nUsa `/setbackup` primero.")
+
+    status_msg = await m.reply("🚀 **Iniciando Respaldo Masivo (ZIP Maestro)...**\n🔍 Escaneando biblioteca...")
+    
+    # 3. Get All Mangas
+    from manga_service import get_all_mangas_paginated, ensure_backup_exists
+    
+    # Obtener catálogo completo
+    # Nota: get_all_mangas_paginated simula "todos" con un límite alto.
+    # Si crece mucho, habrá que paginar de verdad.
+    all_mangas = await get_all_mangas_paginated()
+    
+    if not all_mangas:
+        return await status_msg.edit("⚠️ No encontré mangas en la base de datos.")
+    
+    total = len(all_mangas)
+    processed = 0
+    skipped = 0
+    errors = 0
+    
+    await status_msg.edit(f"📦 **Respaldo Iniciado**\n📚 Total Mangas: {total}\n⏳ Procesando...")
+    
+    start_time = time.time()
+    
+    # 4. Loop
+    for idx, manga in enumerate(all_mangas):
+        try:
+            mid = manga['id']
+            title = manga['title']
+            
+            # Update status cada 5
+            if idx % 5 == 0:
+                elapsed = int(time.time() - start_time)
+                await status_msg.edit(f"📦 **Progreso de Respaldo**\n"
+                                      f"📊 {idx}/{total} Procesados\n"
+                                      f"✅ {processed} Nuevos | ⏩ {skipped} Saltados | ❌ {errors} Errores\n"
+                                      f"⏱ Tiempo: {elapsed}s\n"
+                                      f"🔄 Actual: {title}")
+            
+            # Helper Callback para status detallado (opcional, por ahora silencioso)
+            async def dummy_cb(txt): pass 
+            
+            # Execute Backup Logic
+            fid, was_new = await ensure_backup_exists(c, mid, bk_id, status_callback=dummy_cb)
+            
+            if was_new:
+                processed += 1
+                # Anti-flood hard pause tras subida
+                await asyncio.sleep(4) 
+            else:
+                if fid: skipped += 1
+                else: errors += 1
+            
+            # Pequeña pausa siempre
+            await asyncio.sleep(0.5)
+            
+        except Exception as e:
+            print(f"Error backup loop {manga.get('title')}: {e}")
+            errors += 1
+            await asyncio.sleep(2)
+            
+    await status_msg.edit(f"✅ **Respaldo Finalizado**\n\n"
+                          f"📚 Total: {total}\n"
+                          f"🆕 Respaldados: {processed}\n"
+                          f"⏩ Ya existían: {skipped}\n"
+                          f"❌ Fallidos: {errors}")
 
 @app.on_message(filters.regex(r"^/(\w+)"))
 async def hashtag_replay_handler(c, m):
@@ -1767,6 +1848,7 @@ if __name__ == "__main__":
                 BotCommand("menu", "📖 Guía de Botones"),
                 BotCommand("setsudo", "👮‍♂️ Hacer Admin (Solo Creador)"),
                 BotCommand("setbackup", "☁️ Backup Channel (Solo Creador)"),
+                BotCommand("backup_mangas", "📦 Backup Masivo ZIP (Solo Creador)"),
                 BotCommand("warmup", "🔥 Scan Covers (Solo Creador)"),
                 BotCommand("id", "🆔 Ver ID del Chat"),
                 BotCommand("user", "👤 Ver Perfil de Usuario"),

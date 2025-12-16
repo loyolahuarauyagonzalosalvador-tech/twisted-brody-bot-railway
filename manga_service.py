@@ -279,58 +279,91 @@ async def process_manga_download(client, chat_id, manga_data, container, quality
                 await status_msg.edit(f"⚠️ **Error en memoria.**\nDescargando de nuevo...")
                 # Fallback to download (continue execution below)
 
-        # 1. Obtener links (Si no hubo cache válido)
         if not valid_cache: # Solo editar si no acabamos de fallar cache silenciosamente
              await status_msg.edit(f"⏳ **{title}**\n🔍 Obteniendo lista de capítulos...")
         
-        # Si ya bajamos chapters para validar, usarlos
-        if 'chapters' not in locals() or not chapters:
-            chapters = await get_manga_chapters(manga_id)
+        # --- ZIP MASTER STRATEGY ---
+        # Si NO hay cache específico (ej: pdf_original), preguntamos por el ZIP Maestro.
+        zip_master_fid = await get_cached_file(f"manga_{manga_id}", "zip_master")
         
-        if not chapters:
-            await status_msg.edit("❌ No se encontraron capítulos o imágenes.")
-            return
-
-        # Seleccionar fuente inicial
-        use_source = 'webp' if quality == 'webp' else 'original'
+        using_master_zip = False
         
-        img_queue = []
-        for ch in chapters:
-            ch_safe = "".join([c for c in ch['title'] if c.isalnum() or c in " -_"]).strip()
-            ch_dir = os.path.join(base_tmp, ch_safe)
-            os.makedirs(ch_dir, exist_ok=True)
-            
-            src_list = ch[use_source]
-            if not src_list and use_source == 'original': src_list = ch['webp'] # Fallback
-            
-            for idx, url in enumerate(src_list):
-                ext = url.split('?')[0].split('.')[-1].lower()
-                if len(ext) > 4: ext = 'jpg'
+        if zip_master_fid:
+            await status_msg.edit(f"⚡ **{title}**\n📥 Descargando desde Respaldo (ZIP Maestro)...")
+            try:
+                # Descargar ZIP Maestro
+                zip_path = os.path.join(base_tmp, "master_download.zip")
+                await client.download_media(zip_master_fid, file_name=zip_path)
                 
-                fname = f"{idx+1:03d}.{ext}"
-                dest_path = os.path.join(ch_dir, fname)
-                img_queue.append((url, dest_path))
-        
-        total = len(img_queue)
-        await status_msg.edit(f"⏳ **{title}**\n⬇️ Descargando {total} imágenes ({quality.upper()})...")
-
-        # 2. Descarga Concurrente
-        async with aiohttp.ClientSession() as session:
-            for i in range(0, total, 40):
-                batch = img_queue[i:i+40]
-                tasks = []
-                for url, path in batch:
-                    async def dl_task(u=url, p=path):
-                        b = await download_image(session, u)
-                        if b:
-                            with open(p, 'wb') as f: f.write(b)
-                    tasks.append(dl_task())
-                await asyncio.gather(*tasks)
-                
-                if i % 20 == 0:
-                    pct = int((i/total)*100)
-                    try: await status_msg.edit(f"⏳ **{title}**\n⬇️ Descargando... {pct}%")
+                if os.path.exists(zip_path):
+                    await status_msg.edit(f"⚡ **{title}**\n📦 Extrayendo Respaldo...")
+                    
+                    # Extraer
+                    loop = asyncio.get_running_loop()
+                    def unzip_master():
+                        with zipfile.ZipFile(zip_path, 'r') as zip_ref:
+                            zip_ref.extractall(base_tmp)
+                    await loop.run_in_executor(None, unzip_master)
+                    
+                    # Cleanup zip
+                    try: os.remove(zip_path)
                     except: pass
+                    
+                    using_master_zip = True
+                    print(f"✅ ZIP Maestro usado para: {title}")
+                    
+            except Exception as e:
+                print(f"⚠️ Error usando ZIP Maestro: {e}. Fallback a descarga web.")
+        
+        if not using_master_zip:
+             # METODO ANTIGUO (Solo si falló el maestro o no existe)
+             if 'chapters' not in locals() or not chapters:
+                 chapters = await get_manga_chapters(manga_id)
+        
+             if not chapters:
+                 await status_msg.edit("❌ No se encontraron capítulos o imágenes.")
+                 return
+
+             # Seleccionar fuente inicial
+             use_source = 'webp' if quality == 'webp' else 'original'
+        
+             img_queue = []
+             for ch in chapters:
+                 ch_safe = "".join([c for c in ch['title'] if c.isalnum() or c in " -_"]).strip()
+                 ch_dir = os.path.join(base_tmp, ch_safe)
+                 os.makedirs(ch_dir, exist_ok=True)
+            
+                 src_list = ch[use_source]
+                 if not src_list and use_source == 'original': src_list = ch['webp'] # Fallback
+            
+                 for idx, url in enumerate(src_list):
+                     ext = url.split('?')[0].split('.')[-1].lower()
+                     if len(ext) > 4: ext = 'jpg'
+                 
+                     fname = f"{idx+1:03d}.{ext}"
+                     dest_path = os.path.join(ch_dir, fname)
+                     img_queue.append((url, dest_path))
+        
+             total = len(img_queue)
+             await status_msg.edit(f"⏳ **{title}**\n⬇️ Descargando {total} imágenes ({quality.upper()})...")
+
+             # 2. Descarga Concurrente
+             async with aiohttp.ClientSession() as session:
+                 for i in range(0, total, 40):
+                     batch = img_queue[i:i+40]
+                     tasks = []
+                     for url, path in batch:
+                         async def dl_task(u=url, p=path):
+                             b = await download_image(session, u)
+                             if b:
+                                 with open(p, 'wb') as f: f.write(b)
+                         tasks.append(dl_task())
+                     await asyncio.gather(*tasks)
+                 
+                     if i % 20 == 0:
+                         pct = int((i/total)*100)
+                         try: await status_msg.edit(f"⏳ **{title}**\n⬇️ Descargando... {pct}%")
+                         except: pass
         
         # 3. Conversión de Formato (si aplica)
         # Fix: img2pdf no soporta WebP. Telegram send_photo no soporta WebP con Alpha (a veces).
@@ -615,3 +648,114 @@ async def warm_covers_background(app, dump_chat_id, single_run=False):
             print(f"⚠️ Warmer Crash loop: {e}")
             if single_run: return total_processed
             await asyncio.sleep(60)
+# --- BACKUP LOGIC (ZIP MASTER) ---
+
+async def download_images_parallel(chapters, base_tmp, quality='original'):
+    """Helper interno para descargar todas las imágenes de un manga."""
+    img_queue = []
+    use_source = 'webp' if quality == 'webp' else 'original'
+    
+    for ch in chapters:
+        ch_safe = "".join([c for c in ch['title'] if c.isalnum() or c in " -_"]).strip()
+        ch_dir = os.path.join(base_tmp, ch_safe)
+        os.makedirs(ch_dir, exist_ok=True)
+        
+        src_list = ch[use_source]
+        if not src_list and use_source == 'original': src_list = ch['webp']
+        
+        for idx, url in enumerate(src_list):
+            ext = url.split('?')[0].split('.')[-1].lower()
+            if len(ext) > 4: ext = 'jpg'
+            fname = f"{idx+1:03d}.{ext}"
+            dest_path = os.path.join(ch_dir, fname)
+            img_queue.append((url, dest_path))
+            
+    if not img_queue: return False
+    
+    # Download
+    async with aiohttp.ClientSession() as session:
+        total = len(img_queue)
+        for i in range(0, total, 40):
+            batch = img_queue[i:i+40]
+            tasks = []
+            for url, path in batch:
+                async def dl_task(u=url, p=path):
+                    b = await download_image(session, u)
+                    if b:
+                        with open(p, 'wb') as f: f.write(b)
+                tasks.append(dl_task())
+            await asyncio.gather(*tasks)
+            await asyncio.sleep(0.5) 
+            
+    return True
+
+async def create_zip_from_folder(base_tmp, output_path):
+    """Crea un ZIP de la carpeta dada."""
+    try:
+        with zipfile.ZipFile(output_path, 'w', zipfile.ZIP_DEFLATED) as zipf:
+            for root, _, files in os.walk(base_tmp):
+                for file in files:
+                    abs_path = os.path.join(root, file)
+                    arc_name = os.path.relpath(abs_path, base_tmp)
+                    zipf.write(abs_path, arc_name)
+        return True
+    except: return False
+
+async def ensure_backup_exists(client, manga_id, backup_id, status_callback=None):
+    """
+    Verifica si existe el ZIP Maestro en cache. Si no, lo crea y sube.
+    Retorna: (file_id, was_new)
+    """
+    # 1. Check Cache
+    cached_zip = await get_cached_file(f"manga_{manga_id}", "zip_master")
+    if cached_zip:
+        if status_callback: await status_callback("✅ Ya existe en respaldo.")
+        return cached_zip, False
+
+    if status_callback: await status_callback("⬇️ Descargando imágenes...")
+    
+    # 2. Download
+    meta = await get_manga_metadata(manga_id)
+    if not meta: return None, False
+    
+    chapters = await get_manga_chapters(manga_id)
+    if not chapters: return None, False
+    
+    import time
+    timestamp = int(time.time())
+    base_tmp = os.path.join(DATA_DIR, f"bkp_{manga_id}_{timestamp}")
+    os.makedirs(base_tmp, exist_ok=True)
+    
+    try:
+        success = await download_images_parallel(chapters, base_tmp)
+        if not success: return None, False
+        
+        if status_callback: await status_callback("📦 Comprimiendo ZIP Maestro...")
+        
+        # 3. Zip
+        zip_path = os.path.join(DATA_DIR, f"MASTER_{meta['title']}.zip")
+        if await create_zip_from_folder(base_tmp, zip_path):
+            
+            if status_callback: await status_callback("📤 Subiendo a Respaldo...")
+            # 4. Upload
+            cap = f"📦 **BACKUP MASTER**\n📚 {meta['title']}\n🆔 `{manga_id}`"
+            msg = await client.send_document(backup_id, zip_path, caption=cap)
+            
+            fid = msg.document.file_id
+            
+            # 5. Save Cache
+            await save_cached_file(f"manga_{manga_id}", "zip_master", fid, meta={'title': meta['title']})
+            
+            try: os.remove(zip_path)
+            except: pass
+            
+            return fid, True
+            
+    except Exception as e:
+        print(f"Backup Error: {e}")
+        return None, False
+    finally:
+        try: shutil.rmtree(base_tmp)
+        except: pass
+    
+    return None, False
