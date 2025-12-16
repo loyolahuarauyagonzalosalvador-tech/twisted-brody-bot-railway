@@ -589,6 +589,45 @@ async def auto_config_on_join(c, chat_member):
     except Exception as e:
         print(f"⚠️ Error en Auto-Config: {e}")
 
+@app.on_message(filters.command("setbackup"))
+async def set_backup_channel_cmd(c, m):
+    """
+    Comando para configurar el canal de respaldo.
+    """
+    target_id = None
+    
+    # 1. Verificar si responde a un mensaje reenviado
+    if m.reply_to_message and m.reply_to_message.forward_from_chat:
+        target_id = m.reply_to_message.forward_from_chat.id
+        title = m.reply_to_message.forward_from_chat.title
+        
+    # 2. Verificar argumento de texto
+    elif len(m.command) > 1:
+        try:
+            target_id = int(m.command[1])
+            title = f"ID: {target_id}"
+        except:
+             return await m.reply("❌ ID Inválido. Usa `/setbackup -100xxxxx`")
+    
+    if not target_id:
+        return await m.reply("ℹ️ **Uso:**\n1. Reenvía un mensaje del canal y responde `/setbackup`\n2. O usa `/setbackup -100xxxxxx`")
+
+    try:
+        # Verificar acceso
+        chat = await c.get_chat(target_id)
+        chat_title = chat.title or title
+        
+        # Guardar en Firebase
+        success = await save_bot_config("backup_channel_id", target_id)
+        
+        if success:
+             await m.reply(f"✅ **Canal de Respaldo Configurado**\n\n📌 **Canal:** {chat_title}\n🆔 **ID:** `{target_id}`\n\nEl bot enviará copias **silenciosas** aquí.")
+        else:
+             await m.reply("❌ Error guardando en base de datos.")
+             
+    except Exception as e:
+        await m.reply(f"⚠️ **Error:** No tengo acceso a ese canal.\nERROR: `{e}`\nAsegúrate de que soy **Administrador**.")
+
 # --- SYNC MASTER COMMAND REMOVED ---
 # --- EXPLICIT SETUP COMMAND REMOVED ---
 # --- RECOVER COMMAND REMOVED ---

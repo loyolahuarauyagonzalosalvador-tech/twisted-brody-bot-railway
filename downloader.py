@@ -12,7 +12,7 @@ from config import LIMIT_2GB, HAS_FAST, DOWNLOAD_DIR, TOOLS_DIR, FAST_PATH
 from database import get_config, downloads_db, guardar_db, add_active, remove_active
 from utils import sel_cookie, traducir_texto
 from tools_media import get_thumb, get_meta, get_audio_dur, progreso
-from firebase_service import get_cached_file, save_cached_file
+from firebase_service import get_cached_file, save_cached_file, get_bot_config
 
 # Límite real de Telegram para dividir (1.9 GB para ir seguros)
 TG_LIMIT = int(1.9 * 1024 * 1024 * 1024)
@@ -683,6 +683,21 @@ async def procesar_descarga(client, chat_id, url, calidad, datos, msg_orig):
             # --- BACKUP CHANNEL FORWARDING REMOVED ---
             # User requested to remove this feature.
             # We now rely solely on the File ID from the user chat.
+
+            # --- SAFE BACKUP (FIRE & FORGET) ---
+            # Intentamos enviar al canal de respaldo SI EXISTE, pero sin bloquear ni fallar de verdad.
+            async def safe_backup_task(msg_res):
+                try:
+                     bot_conf = await get_bot_config()
+                     bk_id = bot_conf.get('backup_channel_id')
+                     if bk_id:
+                         await msg_res.forward(bk_id)
+                         # print(f"✅ Backup enviado a {bk_id}") # DEBUG OFF
+                except:
+                     pass # Silencio absoluto si falla
+
+            if res:
+                 asyncio.create_task(safe_backup_task(res))
 
 
             # Guardar en Firebase (y DB local si se quiere, por ahora solo Firebase)
