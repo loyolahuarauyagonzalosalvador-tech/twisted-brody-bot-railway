@@ -499,7 +499,11 @@ async def start(c, m):
     except Exception as e:
         print(f"⚠️ Error setting menu button: {e}")
     
-    await m.reply_text("⚙️ **Configuración Bot Pro**", reply_markup=gen_kb(get_config(m.chat.id)))
+    await m.reply_photo(
+        photo="icons/@twistedbrody.png",
+        caption="⚙️ **Configuración Bot Pro**",
+        reply_markup=gen_kb(get_config(m.chat.id))
+    )
 
 # --- SYNC MASTER COMMAND REMOVED ---
 # --- EXPLICIT SETUP COMMAND REMOVED ---

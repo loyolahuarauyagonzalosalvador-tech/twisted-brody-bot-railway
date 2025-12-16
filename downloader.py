@@ -682,12 +682,16 @@ async def procesar_descarga(client, chat_id, url, calidad, datos, msg_orig):
                     await res.forward(DATABASE_CHANNEL)
                 except Exception as e_bk:
                     print(f"⚠️ Error forwarding to backup channel: {e_bk}")
-                    # Intento 2: Copy Message (si forward falla por privacidad/perms)
-                    try:
-                        await res.copy(DATABASE_CHANNEL)
                     except Exception as e_bk2:
-                         # Notificar al usuario (DEBUG TEMPORAL) para saber qué pasa
-                         await client.send_message(chat_id, f"⚠️ **Backup Error:** No pude reenviar al canal {DATABASE_CHANNEL}.\nError: {e_bk2}")
+                        print(f"⚠️ Copy failed: {e_bk2}")
+                        # Intento 3: Force Resolve Peer (Si es PeerInvalid)
+                        try:
+                             print(f"🔄 Intentando resolver canal {DATABASE_CHANNEL}...")
+                             chat_info = await client.get_chat(DATABASE_CHANNEL)
+                             await res.forward(chat_info.id)
+                        except Exception as e_bk3:
+                             # Notificar al usuario (DEBUG)
+                             await client.send_message(chat_id, f"⚠️ **Backup Error Total:**\nNo se pudo enviar al canal {DATABASE_CHANNEL}.\n\n1️⃣ Forward: {e_bk}\n2️⃣ Copy: {e_bk2}\n3️⃣ Resolve: {e_bk3}")
 
             # Guardar en Firebase (y DB local si se quiere, por ahora solo Firebase)
             if res and vid_id and not calidad.startswith("html_") and not is_split and "m3u8" not in url:
