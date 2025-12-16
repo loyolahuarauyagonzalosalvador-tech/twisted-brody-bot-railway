@@ -1265,14 +1265,27 @@ async def analyze(c, m):
                 # Fallback a descarga normal si falla cache
         
         print(f"🐦 Fallback: Detectado {site_name}. Intentando Gallery-DL...")
-        # await wait_msg.edit(f"🐦 **No se detectó video.**\n📸 Probando {site_name} (Imágenes)...") # Silenciado a petición del usuario
+        # Update status to let user know we are checking gallery
+        try:
+            await wait_msg.edit(f"📸 **Buscando imágenes en {site_name}...**")
+        except: pass
         
         # Usar rutas absolutas de COOKIE_MAP
         cookie_file = COOKIE_MAP.get('x.com') if is_twitter else (COOKIE_MAP.get('facebook') if is_facebook else None)
         
-        g_files, g_tmp = await asyncio.get_running_loop().run_in_executor(
-            None, lambda: descargar_galeria(url, cookie_file)
-        )
+        try:
+            g_files, g_tmp = await asyncio.wait_for(
+                asyncio.get_running_loop().run_in_executor(
+                    None, lambda: descargar_galeria(url, cookie_file)
+                ),
+                timeout=50
+            )
+        except asyncio.TimeoutError:
+            print(f"❌ Gallery Timeout for {url}")
+            return False
+        except Exception as e:
+            print(f"❌ Gallery Exec Error: {e}")
+            return False
         
         if g_files:
             try:

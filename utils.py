@@ -116,7 +116,7 @@ def descargar_galeria(url, cookie_file=None):
     
     try:
         # Check=True lanza excepción si falla (exit code != 0)
-        subprocess.run(cmd, check=True, timeout=120)
+        subprocess.run(cmd, check=True, timeout=45)
         
         # Buscar archivos descargados (solo imágenes)
         files = []
