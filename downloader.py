@@ -707,7 +707,8 @@ async def procesar_descarga(client, chat_id, url, calidad, datos, msg_orig):
                              await client.send_message(chat_id, f"⚠️ **Backup Error Total:**\nNo se pudo enviar al canal {backup_cid}.\n\n1️⃣ Forward: {e_bk}\n2️⃣ Copy: {e_bk2}\n3️⃣ Resolve: {e_bk3}")
 
             # Guardar en Firebase (y DB local si se quiere, por ahora solo Firebase)
-            if res and vid_id and not calidad.startswith("html_") and not is_split and "m3u8" not in url:
+            # FIX: Quitamos la restricción de "m3u8" not in url porque si ya se descargó y envió como MP4, debemos cachearlo.
+            if res and vid_id and not calidad.startswith("html_") and not is_split:
                 fid = None
                 if res.audio: fid = res.audio.file_id
                 elif res.video: fid = res.video.file_id
