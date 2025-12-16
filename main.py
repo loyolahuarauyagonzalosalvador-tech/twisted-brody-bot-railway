@@ -889,6 +889,7 @@ async def backup_mangas_cmd(c, m):
         return await m.reply("❌ Acceso Denegado\nEste comando es exclusivo para el Creador.")
     
     # 2. Config Check
+    from firebase_service import get_bot_config
     conf = await get_bot_config()
     bk_id = conf.get('backup_channel_id')
     if not bk_id:
