@@ -879,10 +879,38 @@ async def warmup_cmd(c, m):
     # Ejecutamos como tarea de fondo para no bloquear
     asyncio.create_task(warm_covers_background(c, DUMP_CHAT_ID, single_run=True))
 
+# --- GLOBALS ---
+STOP_BACKUP = False
+
+# ... (Existing code) ...
+
+# --- BACKUP MANGAS COMMAND (ZIP MASTER) ---
+# --- CANCEL COMMAND ---
+@app.on_message(filters.command("cancel"))
+async def cancel_cmd(c, m):
+    """Cancela descargas activas y procesos de backup."""
+    global STOP_BACKUP
+    STOP_BACKUP = True
+    
+    chat_id = m.chat.id
+    user_id = m.from_user.id
+    
+    # Cancelar descargas de usuario (según lógica en database.py)
+    n = cancel_all(chat_id)
+    
+    msg = f"🛑 **{n} procesos cancelados.**\nSe han detenido las descargas en cola."
+    
+    if m.from_user.id == OWNER_ID:
+        msg += "\n🛑 **Modo Respaldo Detenido.**"
+        
+    await m.reply(msg)
+
 # --- BACKUP MANGAS COMMAND (ZIP MASTER) ---
 @app.on_message(filters.command("backup_mangas"))
 async def backup_mangas_cmd(c, m):
     """Respalda TODOS los mangas en el canal de Backup (Formato ZIP Maestro)."""
+    global STOP_BACKUP
+    STOP_BACKUP = False # Reset flag on start
     
     # 1. Security Check
     if m.from_user.id != OWNER_ID:
@@ -901,8 +929,6 @@ async def backup_mangas_cmd(c, m):
     from manga_service import get_all_mangas_paginated, ensure_backup_exists
     
     # Obtener catálogo completo
-    # Nota: get_all_mangas_paginated simula "todos" con un límite alto.
-    # Si crece mucho, habrá que paginar de verdad.
     all_mangas = await get_all_mangas_paginated()
     
     if not all_mangas:
@@ -919,6 +945,11 @@ async def backup_mangas_cmd(c, m):
     
     # 4. Loop
     for idx, manga in enumerate(all_mangas):
+        # CHECK CANCEL FLAG
+        if STOP_BACKUP:
+             await status_msg.edit("🛑 **Respaldo Cancelado por Usuario.**")
+             return
+
         try:
             mid = manga['id']
             title = manga['title']

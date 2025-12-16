@@ -650,6 +650,17 @@ async def warm_covers_background(app, dump_chat_id, single_run=False):
             await asyncio.sleep(60)
 # --- BACKUP LOGIC (ZIP MASTER) ---
 
+async def download_image(session, url):
+    """Descarga de imagen resiliente con reintento simple."""
+    for _ in range(2):
+        try:
+            async with session.get(url, timeout=20) as resp:
+                if resp.status == 200:
+                    return await resp.read()
+        except:
+             await asyncio.sleep(0.5)
+    return None
+
 async def download_images_parallel(chapters, base_tmp, quality='original'):
     """Helper interno para descargar todas las imágenes de un manga."""
     img_queue = []
