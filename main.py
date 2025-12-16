@@ -521,16 +521,32 @@ async def start(c, m):
         if name_changed:
             await m.reply(f"👀 **¡Vaya! Te cambiaste el nombre, qué bueno. Un gusto, {fname}.**")
         else:
-            # Solo si NO es un simple /start de rutina, o quizas siempre que ponga start.
-            # El usuario pidió: "que diga ami hola creador un gusto que quieres hacer hoy"
-            # Asumiremos que quiere verlo siempre que mande /start
-            try:
-                await m.reply_photo(
-                    photo=os.path.join(BASE_DIR, "icons", "@twistedbrody.png"),
-                    caption=f"👋 **Hola Creador, un gusto.**\n\n¿Qué quieres hacer hoy? 🫡",
-                )
-                await asyncio.sleep(1)
-            except: pass
+            # Validar si ya saludamos hoy
+            from datetime import datetime
+            today_str = datetime.now().strftime("%Y-%m-%d")
+            
+            # Usamos la config local cargada (get_config) que ya tiene datos de FB
+            u_conf = get_config(m.chat.id)
+            last_greet = u_conf.get('last_greeting_date')
+            
+            if last_greet != today_str:
+                # SALUDAR
+                try:
+                    await m.reply_photo(
+                        photo=os.path.join(BASE_DIR, "icons", "@twistedbrody.png"),
+                        caption=f"👋 **Hola Creador, un gusto.**\n\n¿Qué quieres hacer hoy? 🫡",
+                    )
+                    await asyncio.sleep(1)
+                    
+                    # Actualizar fecha y guardar
+                    u_conf['last_greeting_date'] = today_str
+                    from firebase_service import save_user_config_fb
+                    await save_user_config_fb(m.chat.id, u_conf)
+                    
+                except: pass
+            else:
+                # Ya saludamos hoy, no hacemos nada extra, pasamos directo al menu
+                pass
             
     # --- LÓGICA USUARIO NORMAL ---
     else:
