@@ -379,9 +379,8 @@ async def procesar_descarga(client, chat_id, url, calidad, datos, msg_orig):
              temp_out = f"dl_{chat_id}_{ts}_temp"
              final_temp = os.path.join(DOWNLOAD_DIR, temp_out)
              
-             # FIXED: FORCE NATIVE DOWNLOADER (No Aria2c)
-             # Esto arregla el bug de que se cuelgue en "Descargando..." para usuarios normales
-             if True: # not HAS_FAST and not shutil.which("aria2c"):
+             # FALLBACK: Si no hay aria2c, usar aiohttp (Python nativo)
+             if not HAS_FAST and not shutil.which("aria2c"):
                  await status.edit(f"⏳ **Descargando (Nativo)...**\n🚀 **Motor:** Python (aiohttp)")
                  try:
                      async with aiohttp.ClientSession() as session:
@@ -509,13 +508,13 @@ async def procesar_descarga(client, chat_id, url, calidad, datos, msg_orig):
             if "eporner" in url_descarga:
                 opts['nocheckcertificate'] = True
 
-            # --- FAST: ACELERADOR DESACTIVADO (CAUSA DE HANGS) ---
-            # if HAS_FAST and not calidad.startswith("html_") and conf.get('fast_enabled', True) and "eporner" not in url_descarga:
-            #     print(f"🚀 Usando Fast para: {url_descarga}")
-            #     opts.update({
-            #         'external_downloader': FAST_PATH if os.path.exists(FAST_PATH) else 'aria'+'2c',
-            #         'external_downloader_args': ['-x','16','-k','1M','-s','16']
-            #     })
+            # --- FAST: ACELERADOR DE DESCARGAS ---
+            if HAS_FAST and not calidad.startswith("html_") and conf.get('fast_enabled', True) and "eporner" not in url_descarga:
+                print(f"🚀 Usando Fast para: {url_descarga}")
+                opts.update({
+                    'external_downloader': FAST_PATH if os.path.exists(FAST_PATH) else 'aria'+'2c',
+                    'external_downloader_args': ['-x','16','-k','1M','-s','16']
+                })
 
             # Twitter Fix
             if "twitter.com" in url_descarga or "x.com" in url_descarga:
