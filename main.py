@@ -5,7 +5,7 @@ import time
 import re
 from pyrogram import Client, filters, enums
 from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton, InputMediaPhoto, InputMediaDocument, InputMediaVideo, WebAppInfo, MenuButtonWebApp
-from config import API_ID, API_HASH, BOT_TOKEN, DATA_DIR, COOKIE_MAP
+from config import API_ID, API_HASH, BOT_TOKEN, DATA_DIR, COOKIE_MAP, DATABASE_CHANNEL
 from database import get_config, url_storage, hashtag_db, can_download, cancel_all, add_active, remove_active
 from utils import format_bytes, limpiar_url, sel_cookie, resolver_url_facebook, descargar_galeria, scan_channel_history
 import shutil
@@ -27,6 +27,21 @@ SESSION_PATH = os.path.join(DATA_DIR, "mi_bot_pro")
 app = Client(SESSION_PATH, api_id=API_ID, api_hash=API_HASH, bot_token=BOT_TOKEN, workers=100)
 BOT_USERNAME = None
 print(f"🍪 Checking cookies dir: {os.listdir(os.path.join(DATA_DIR, '../cookies')) if os.path.exists(os.path.join(DATA_DIR, '../cookies')) else 'Missing cookies dir'}")
+
+async def pre_resolve_channel():
+    if DATABASE_CHANNEL:
+        try:
+            print(f"🔍 Verifying access to Backup Channel: {DATABASE_CHANNEL}")
+            chat = await app.get_chat(DATABASE_CHANNEL)
+            print(f"✅ Backup Channel Found: {chat.title} ({chat.id})")
+        except Exception as e:
+            print(f"❌ Error accessing Backup Channel: {e}")
+            print("⚠️ Make sure the bot is an ADMIN in the channel.")
+
+# Hook startup to resolve channel
+@app.on_start
+async def on_start_hook(c):
+    await pre_resolve_channel()
 
 # --- MENÚ PRINCIPAL ---
 def gen_kb(conf):
