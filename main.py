@@ -753,6 +753,23 @@ async def cancel_command(c, m):
     else:
         await m.reply("🤷‍♂️ No tienes descargas activas.")
 
+# --- MANUAL WARMER COMMAND ---
+@app.on_message(filters.command("warmup"))
+async def warmup_cmd(c, m):
+    # Security Check
+    if m.from_user.id != OWNER_ID:
+        return
+    
+    from config import DUMP_CHAT_ID
+    if not DUMP_CHAT_ID:
+        return await m.reply("❌ Error: No se ha configurado DUMP_CHAT_ID para el warmer.")
+    
+    await m.reply("🔥 **Iniciando Escaneo de Portadas (Manual)**\n\nEl bot revisará todos los mangas y cacheará las imágenes faltantes en segundo plano.")
+    
+    from manga_service import warm_covers_background
+    # Ejecutamos como tarea de fondo para no bloquear
+    asyncio.create_task(warm_covers_background(c, DUMP_CHAT_ID, single_run=True))
+
 @app.on_message(filters.regex(r"^/(\w+)"))
 async def hashtag_replay_handler(c, m):
     tag = m.matches[0].group(1).lower()
