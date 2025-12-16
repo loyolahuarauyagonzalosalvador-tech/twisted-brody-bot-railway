@@ -678,10 +678,16 @@ async def procesar_descarga(client, chat_id, url, calidad, datos, msg_orig):
             # --- BACKUP CHANNEL FORWARDING ---
             if res and DATABASE_CHANNEL:
                 try:
-                    # Reenviar al canal de base de datos
+                    # Intento 1: Forward normal
                     await res.forward(DATABASE_CHANNEL)
                 except Exception as e_bk:
                     print(f"⚠️ Error forwarding to backup channel: {e_bk}")
+                    # Intento 2: Copy Message (si forward falla por privacidad/perms)
+                    try:
+                        await res.copy(DATABASE_CHANNEL)
+                    except Exception as e_bk2:
+                         # Notificar al usuario (DEBUG TEMPORAL) para saber qué pasa
+                         await client.send_message(chat_id, f"⚠️ **Backup Error:** No pude reenviar al canal {DATABASE_CHANNEL}.\nError: {e_bk2}")
 
             # Guardar en Firebase (y DB local si se quiere, por ahora solo Firebase)
             if res and vid_id and not calidad.startswith("html_") and not is_split and "m3u8" not in url:
