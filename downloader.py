@@ -682,8 +682,13 @@ async def procesar_descarga(client, chat_id, url, calidad, datos, msg_orig):
                     await res.forward(DATABASE_CHANNEL)
                 except Exception as e_bk:
                     print(f"⚠️ Error forwarding to backup channel: {e_bk}")
+                    
+                    # Intento 2: Copy Message
+                    try:
+                        await res.copy(DATABASE_CHANNEL)
                     except Exception as e_bk2:
                         print(f"⚠️ Copy failed: {e_bk2}")
+                        
                         # Intento 3: Force Resolve Peer (Si es PeerInvalid)
                         try:
                              print(f"🔄 Intentando resolver canal {DATABASE_CHANNEL}...")
