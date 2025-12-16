@@ -552,9 +552,22 @@ async def user_profile_cmd(c, m):
         # Enviar Foto
         icon_path = os.path.join(BASE_DIR, "icons", "@twistedbrody.png")
         if os.path.exists(icon_path):
-            await m.reply_photo(photo=icon_path, caption=txt)
+            await m.reply_photo(
+                photo=icon_path, 
+                caption=txt,
+                reply_markup=InlineKeyboardMarkup([
+                    [InlineKeyboardButton("📢 Canal Oficial", url="https://t.me/twistedbrody"),
+                     InlineKeyboardButton("🐦 Twitter / X", url="https://x.com/TwistedBrody")]
+                ])
+            )
         else:
-            await m.reply(txt) # Fallback si no hay icono
+            await m.reply(
+                txt,
+                reply_markup=InlineKeyboardMarkup([
+                    [InlineKeyboardButton("📢 Canal Oficial", url="https://t.me/twistedbrody"),
+                     InlineKeyboardButton("🐦 Twitter / X", url="https://x.com/TwistedBrody")]
+                ])
+            )
             
     except Exception as e:
         await m.reply(f"❌ Error perfil: {e}")
@@ -623,6 +636,10 @@ async def start(c, m):
                     await m.reply_photo(
                         photo=os.path.join(BASE_DIR, "icons", "@twistedbrody.png"),
                         caption=f"👋 **¡Hola {m.from_user.mention}!**\n\n🎉 Eres el usuario número **#{user_count}**.\n\n⚡ Bienvenido a **Twisted Brody Bot Pro**.",
+                        reply_markup=InlineKeyboardMarkup([
+                            [InlineKeyboardButton("📢 Canal Oficial", url="https://t.me/twistedbrody"),
+                             InlineKeyboardButton("🐦 Twitter / X", url="https://x.com/TwistedBrody")]
+                        ])
                     )
                     await asyncio.sleep(1.5)
                 except Exception as e:
@@ -1742,6 +1759,7 @@ if __name__ == "__main__":
                 BotCommand("setbackup", "☁️ Backup Channel (Solo Creador)"),
                 BotCommand("warmup", "🔥 Scan Covers (Solo Creador)"),
                 BotCommand("id", "🆔 Ver ID del Chat"),
+                BotCommand("user", "👤 Ver Perfil de Usuario"),
                 BotCommand("cancel", "🛑 Cancelar Descargas")
             ])
             print("✅ Comandos registrados con éxito.")
