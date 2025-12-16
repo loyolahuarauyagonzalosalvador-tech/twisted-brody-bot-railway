@@ -680,49 +680,7 @@ async def start(c, m):
          await m.reply(menu_caption, reply_markup=gen_kb(get_config(m.chat.id), uid))
          print(f"⚠️ Error enviando menú foto (fallback texto): {e}")
 
-# --- SET CONFIGURATION COMMANDS ---
-@app.on_message(filters.command("setbackup"))
-async def set_backup_channel_cmd(c, m):
-    """
-    Comando para configurar el canal de respaldo.
-    Uso: 
-    1. Reenvía un mensaje del canal al bot y responde con /setbackup
-    2. /setbackup -100xxxxxxxx
-    """
-    target_id = None
-    
-    # 1. Verificar si responde a un mensaje reenviado
-    if m.reply_to_message and m.reply_to_message.forward_from_chat:
-        target_id = m.reply_to_message.forward_from_chat.id
-        title = m.reply_to_message.forward_from_chat.title
-        
-    # 2. Verificar argumento de texto
-    elif len(m.command) > 1:
-        try:
-            target_id = int(m.command[1])
-        except ValueError:
-            await m.reply("❌ ID invalido. Debe ser un número entero.")
-            return
 
-    if not target_id:
-        await m.reply("ℹ️ **Uso:**\n1. Reenvia un mensaje del canal y responde con `/setbackup`\n2. O usa `/setbackup -100xxxxxxx`")
-        return
-        
-    try:
-        # Verificar acceso
-        chat = await c.get_chat(target_id)
-        chat_title = chat.title or str(target_id)
-        
-        # Guardar en Firebase
-        success = await save_bot_config("backup_channel_id", target_id)
-        
-        if success:
-             await m.reply(f"✅ **Canal de Respaldo Configurado Exitosamente**\n\n📌 **Canal:** {chat_title}\n🆔 **ID:** `{target_id}`\n\nEl bot ahora enviará copias aquí.")
-        else:
-             await m.reply("❌ Error guardando en base de datos. Intenta de nuevo.")
-             
-    except Exception as e:
-        await m.reply(f"⚠️ **Error:** No tengo acceso a ese canal.\n\nERROR: `{e}`\n\nAsegúrate de que soy **Administrador** en ese canal.")
 
 # --- AUTO-CONFIG ON JOIN ---
 @app.on_chat_member_updated()
@@ -767,7 +725,7 @@ async def set_backup_channel_cmd(c, m):
     
     # 0. Security Check
     if m.from_user.id != OWNER_ID:
-        return await m.reply("❌ **Acceso Denegado**\nEste comando es exclusivo para el Creador.")
+        return await m.reply("❌ Acceso Denegado\nEste comando es exclusivo para el Creador.")
 
     # 1. Verificar si responde a un mensaje reenviado
     if m.reply_to_message and m.reply_to_message.forward_from_chat:
