@@ -57,11 +57,14 @@ def gen_kb(conf):
     c_meta = "🟢" if conf.get('meta') else "🔴"
     lang_flag = "🇪🇸" if conf.get('lang', 'es') == 'es' else "🇺🇸"
     
+    q_auto_val = conf.get('q_auto')
     txt_auto = "Desact."
-    if conf['q_auto'] == 'max': txt_auto = "Máx"
-    elif conf['q_auto'] == 'min': txt_auto = "Mín"
+    if q_auto_val == 'max': txt_auto = "Máx"
+    elif q_auto_val == 'min': txt_auto = "Mín"
     
-    fmt_icon = "🎵 MP3" if conf['fmt'] == 'mp3' else "📹 MP4"
+    fmt_val = conf.get('fmt', 'mp4')
+    fmt_icon = "🎵 MP3" if fmt_val == 'mp3' else "📹 MP4"
+    
     aria_icon = "🟢" if conf.get('fast_enabled', True) else "🔴"
     doc_icon = "🟢" if conf.get('doc_mode', False) else "🔴"
     group_icon = "🟢" if conf.get('group_mode', True) else "🔴"
