@@ -61,14 +61,9 @@ def gen_kb(conf, user_id=None):
     fmt_val = conf.get('fmt', 'mp4')
     fmt_icon = "🎵 MP3" if fmt_val == 'mp3' else "📹 MP4"
     
-    # Check Turbo Permission
-    is_owner = (user_id == OWNER_ID)
-    if is_owner:
-        aria_icon = "🟢" if conf.get('fast_enabled', True) else "🔴"
-        cb_fast = "toggle|fast"
-    else:
-        aria_icon = "🔒" # Locked for others
-        cb_fast = "toggle|locked"
+    # Fast Mode (Liberado)
+    aria_icon = "🔵" if conf.get('fast_enabled', True) else "🔴"
+    cb_fast = "toggle|fast"
 
     doc_icon = "🟢" if conf.get('doc_mode', False) else "🔴"
     group_icon = "🟢" if conf.get('group_mode', True) else "🔴"
