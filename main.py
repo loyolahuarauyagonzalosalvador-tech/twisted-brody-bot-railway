@@ -694,7 +694,21 @@ async def auto_config_on_join(c, chat_member):
         # Verificar si somos nosotros
         me = await c.get_me()
         if chat_member.new_chat_member.user.id == me.id:
-            # Solo si nos hacen admin o miembro (canales)
+            # SECURITY: CHEQUEAR SI QUIEN AÑADIÓ ES EL OWNER
+            adder = chat_member.from_user
+            if adder.id != OWNER_ID:
+                try:
+                    await c.send_message(
+                        chat_member.chat.id, 
+                        "❌ **Acceso Denegado**\nSolo mi Creador puede agregarme a grupos o canales.\n👋 **Me voy.**"
+                    )
+                    await c.leave_chat(chat_member.chat.id)
+                    print(f"🚫 Bot añadido por no-owner ({adder.id}). Saliendo de {chat_member.chat.title}...")
+                except Exception as e:
+                    print(f"⚠️ Error saliendo de chat no autorizado: {e}")
+                return
+
+            # Solo si nos hacen admin o miembro (canales) & APPROVED OWNER
             status = chat_member.new_chat_member.status
             if status in [enums.ChatMemberStatus.ADMINISTRATOR, enums.ChatMemberStatus.MEMBER]:
                 chat_id = chat_member.chat.id
@@ -741,7 +755,12 @@ async def set_backup_channel_cmd(c, m):
              return await m.reply("❌ ID Inválido. Usa `/setbackup -100xxxxx`")
     
     if not target_id:
-        return await m.reply("ℹ️ **Uso:**\n1. Reenvía un mensaje del canal y responde `/setbackup`\n2. O usa `/setbackup -100xxxxxx`")
+        # Check current config
+        from firebase_service import get_bot_config
+        curr_conf = await get_bot_config()
+        curr_id = curr_conf.get('backup_channel_id', 'No configurado')
+        
+        return await m.reply(f"ℹ️ **Configuración Actual**\n\n🆔 **Canal Backup:** `{curr_id}`\n\n**Para cambiarlo:**\n1. Reenvía un mensaje del canal y responde `/setbackup`\n2. O usa `/setbackup -100xxxxxx`")
 
     try:
         # Verificar acceso
