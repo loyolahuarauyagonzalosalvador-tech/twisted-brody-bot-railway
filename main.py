@@ -42,16 +42,12 @@ async def pre_resolve_channel():
 # Hook startup removed (Manual call in start_bot)
 
 # --- MENÚ PRINCIPAL ---
-def gen_kb(conf):
+def gen_kb(conf, user_id=None):
     # --- MODO PARTY (Exclusivo) ---
     if conf.get('party_mode'):
         return InlineKeyboardMarkup([
             [InlineKeyboardButton("🔙 Atrás (Salir Modo Party)", callback_data="menu|party_off")]
         ])
-
-
-
-
 
     c_html = "🟢" if conf.get('html_mode') else "🔴"
     c_meta = "🟢" if conf.get('meta') else "🔴"
@@ -65,29 +61,31 @@ def gen_kb(conf):
     fmt_val = conf.get('fmt', 'mp4')
     fmt_icon = "🎵 MP3" if fmt_val == 'mp3' else "📹 MP4"
     
-    aria_icon = "🟢" if conf.get('fast_enabled', True) else "🔴"
+    # Check Turbo Permission
+    is_owner = (user_id == OWNER_ID)
+    if is_owner:
+        aria_icon = "🟢" if conf.get('fast_enabled', True) else "🔴"
+        cb_fast = "toggle|fast"
+    else:
+        aria_icon = "🔒" # Locked for others
+        cb_fast = "toggle|locked"
+
     doc_icon = "🟢" if conf.get('doc_mode', False) else "🔴"
     group_icon = "🟢" if conf.get('group_mode', True) else "🔴"
 
-    kb = [
-        [# InlineKeyboardButton(f"🕵️ Sniffer (HTML): {c_html}", callback_data="toggle|html"), 
-         InlineKeyboardButton(f"📝 Metadatos: {c_meta}", callback_data="toggle|meta")],
-        
-        [InlineKeyboardButton(f"🚀 Turbo: {aria_icon}", callback_data="toggle|fast"),
-         InlineKeyboardButton(f"📄 Doc: {doc_icon}", callback_data="toggle|doc")],
-        [InlineKeyboardButton(f"📚 Agrup: {group_icon}", callback_data="toggle|group")],
-
-        # [InlineKeyboardButton(f"🔄 Comandos Replay: {replay_icon}", callback_data="toggle|replay")], # Eliminado
-    ]
-    
-    # Botón condicional Agregado (Si aplica, pero replay_enabled ya no se usa, lo quitamos de config?)
-    # Mejor quitar todo rastro de replay visual.
-
+    kb = []
     kb.extend([
         [InlineKeyboardButton(f"⚙️ Auto: {txt_auto}", callback_data="menu|auto")],
         [InlineKeyboardButton(f"🌐 Idioma: {lang_flag}", callback_data="toggle|lang")],
         
         [InlineKeyboardButton(f"📦 Formato: {fmt_icon}", callback_data="toggle|fmt")],
+        [InlineKeyboardButton(f"🚀 Fast: {aria_icon}", callback_data=cb_fast)],
+        [InlineKeyboardButton(f"📝 Meta: {c_meta}", callback_data="toggle|meta"),
+         InlineKeyboardButton(f"📄 Doc: {doc_icon}", callback_data="toggle|doc")],
+         
+        [InlineKeyboardButton(f"👥 Grupo: {group_icon}", callback_data="toggle|group"),
+         InlineKeyboardButton(f"🔗 HTML: {c_html}", callback_data="toggle|html")],
+         
         [InlineKeyboardButton("🎉 Modo Party", callback_data="menu|party_on"),
          InlineKeyboardButton("🌀 Manga Flow", callback_data="menu|mflow")]
     ])
@@ -216,12 +214,12 @@ async def cb(c, q):
 
     elif data == "menu|party_on":
         conf['party_mode'] = True
-        await msg.edit_text("✂️ **Modo Party Activo**\n\nEnvía un video (archivo) y te preguntaré en cuántas partes cortarlo.", reply_markup=gen_kb(conf))
+        await msg.edit_text("✂️ **Modo Party Activo**\n\nEnvía un video (archivo) y te preguntaré en cuántas partes cortarlo.", reply_markup=gen_kb(conf, uid))
         return
 
     elif data == "menu|party_off":
         conf['party_mode'] = False
-        await msg.edit_text("⚙️ **Panel de Configuración**", reply_markup=gen_kb(conf))
+        await msg.edit_text("⚙️ **Panel de Configuración**", reply_markup=gen_kb(conf, uid))
         return
 
     # --- SELECCION PARTY ---
@@ -585,10 +583,10 @@ async def start(c, m):
         await m.reply_photo(
             photo=os.path.join(BASE_DIR, "icons", "@twistedbrody.png"),
             caption=menu_caption,
-            reply_markup=gen_kb(get_config(m.chat.id))
+            reply_markup=gen_kb(get_config(m.chat.id), uid)
         )
     except Exception as e:
-         await m.reply(menu_caption, reply_markup=gen_kb(get_config(m.chat.id)))
+         await m.reply(menu_caption, reply_markup=gen_kb(get_config(m.chat.id), uid))
          print(f"⚠️ Error enviando menú foto (fallback texto): {e}")
 
 # --- SET CONFIGURATION COMMANDS ---
