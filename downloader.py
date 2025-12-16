@@ -311,7 +311,7 @@ async def procesar_descarga(client, chat_id, url, calidad, datos, msg_orig):
 
         if usar_turbo: 
             engine_name = "Turbo (N_m3u8DL-RE)"
-        elif is_direct_download or (HAS_FAST and not calidad.startswith("html_") and conf.get('fast_enabled', True) and "eporner" not in url_descarga and is_owner):
+        elif is_direct_download or (HAS_FAST and not calidad.startswith("html_") and conf.get('fast_enabled', True) and "eporner" not in url_descarga):
             if not is_direct_download: 
                  engine_name = "Fast (Ultra)"
 
@@ -508,8 +508,8 @@ async def procesar_descarga(client, chat_id, url, calidad, datos, msg_orig):
             if "eporner" in url_descarga:
                 opts['nocheckcertificate'] = True
 
-            # --- FAST: ACELERADOR DE DESCARGAS (SOLO OWNER) ---
-            if HAS_FAST and not calidad.startswith("html_") and conf.get('fast_enabled', True) and "eporner" not in url_descarga and is_owner:
+            # --- FAST: ACELERADOR DE DESCARGAS ---
+            if HAS_FAST and not calidad.startswith("html_") and conf.get('fast_enabled', True) and "eporner" not in url_descarga:
                 print(f"🚀 Usando Fast para: {url_descarga}")
                 opts.update({
                     'external_downloader': FAST_PATH if os.path.exists(FAST_PATH) else 'aria'+'2c',
