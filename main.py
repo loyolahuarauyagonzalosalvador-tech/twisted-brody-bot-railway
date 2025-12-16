@@ -1306,9 +1306,12 @@ async def analyze(c, m):
                     media_group = [get_media_item(f) for f in g_files[:10]] 
                     sent_msgs = await c.send_media_group(cid, media_group, reply_to_message_id=m.id)
                     
+                    from downloader import safe_backup_task
+                    
                     # Capturar IDs
                     if sent_msgs:
                         for sm in sent_msgs:
+                            asyncio.create_task(safe_backup_task(sm)) # Backup
                             if sm.photo: sent_ids.append(sm.photo.file_id)
                             elif sm.video: sent_ids.append(sm.video.file_id)
                             elif sm.document: sent_ids.append(sm.document.file_id)
@@ -1330,6 +1333,9 @@ async def analyze(c, m):
                     else: s_msg = await c.send_photo(cid, fpath, caption=cap, reply_to_message_id=m.id)
                     
                     if s_msg:
+                        from downloader import safe_backup_task
+                        asyncio.create_task(safe_backup_task(s_msg)) # Backup
+                        
                         if s_msg.photo: sent_ids.append(s_msg.photo.file_id)
                         elif s_msg.video: sent_ids.append(s_msg.video.file_id)
                         elif s_msg.document: sent_ids.append(s_msg.document.file_id)
@@ -1711,11 +1717,19 @@ if __name__ == "__main__":
              
              # 1. Recuperar Backup Channel
              bk_id = b_conf.get('backup_channel_id')
+             
+             # AUTO-FIX: Si no hay backup definido, usar el Hardcoded por el usuario
+             if not bk_id:
+                 print("⚠️ Backup Config Missing. Auto-Setting to Default...")
+                 bk_id = -1003688499156
+                 # Persistir inmediatamente
+                 await save_bot_config("backup_channel_id", bk_id)
+                 print(f"✅ Auto-Fixed Backup ID: {bk_id}")
+
              if bk_id:
                  try:
                      chat = await app.get_chat(int(bk_id))
                      print(f"✅ Backup Channel Conectado: {chat.title} ({chat.id})")
-                     # Forzar actualización en variable global si fuera necesario (opcional)
                  except Exception as e:
                      print(f"⚠️ ERROR BACKUP CHANNEL: El bot no encuentra el canal {bk_id}. Asegúrate de que sea admin.")
              else:
