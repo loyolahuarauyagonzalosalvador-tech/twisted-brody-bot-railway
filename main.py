@@ -83,7 +83,7 @@ def gen_kb(conf, user_id=None):
         [InlineKeyboardButton(f"📝 Meta: {c_meta}", callback_data="toggle|meta"),
          InlineKeyboardButton(f"📄 Doc: {doc_icon}", callback_data="toggle|doc")],
          
-        [InlineKeyboardButton(f"👥 Grupo: {group_icon}", callback_data="toggle|group")],
+        [InlineKeyboardButton(f"👥 Agrupar: {group_icon}", callback_data="toggle|group")],
          
         [InlineKeyboardButton("🎉 Modo Party", callback_data="menu|party_on"),
          InlineKeyboardButton("🌀 Manga Flow", callback_data="menu|mflow")]
