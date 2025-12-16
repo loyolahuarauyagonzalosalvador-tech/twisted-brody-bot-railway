@@ -26,6 +26,9 @@ try:
 except:
     DUMP_CHAT_ID = None 
 
+# Admin / Creator
+OWNER_ID = 5565051026
+
 # Canal de Base de Datos (Respaldo)
 DATABASE_CHANNEL = -1003688499156 
 

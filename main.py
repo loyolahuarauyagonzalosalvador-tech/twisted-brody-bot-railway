@@ -5,7 +5,7 @@ import time
 import re
 from pyrogram import Client, filters, enums
 from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton, InputMediaPhoto, InputMediaDocument, InputMediaVideo, WebAppInfo, MenuButtonWebApp
-from config import API_ID, API_HASH, BOT_TOKEN, DATA_DIR, COOKIE_MAP, DATABASE_CHANNEL, BASE_DIR
+from config import API_ID, API_HASH, BOT_TOKEN, DATA_DIR, COOKIE_MAP, DATABASE_CHANNEL, BASE_DIR, OWNER_ID
 from database import get_config, url_storage, hashtag_db, can_download, cancel_all, add_active, remove_active
 from utils import format_bytes, limpiar_url, sel_cookie, resolver_url_facebook, descargar_galeria, scan_channel_history
 import shutil
@@ -506,32 +506,58 @@ async def start(c, m):
         print(f"⚠️ Error setting menu button: {e}")
     
     # REGISTRO DE USUARIO Y BIENVENIDA
+    # Registramos igual para tener datos, pero la respuesta varía.
     is_new, user_count, name_changed = await register_user(
         m.from_user.id, 
         m.from_user.first_name, 
         m.from_user.username
     )
     
-    # 1. BIENVENIDA NUEVOS
-    if is_new:
-        try:
-            await m.reply_photo(
-                photo=os.path.join(BASE_DIR, "icons", "@twistedbrody.png"),
-                caption=f"👋 **¡Hola {m.from_user.mention}!**\n\n🎉 Eres el usuario número **#{user_count}**.\n\n⚡ Bienvenido a **Twisted Brody Bot Pro**.",
-            )
-            # Pequeña pausa dramática
-            await asyncio.sleep(1.5)
-        except Exception as e:
-            print(f"⚠️ Error enviando bienvenida: {e}")
+    uid = m.from_user.id
+    fname = m.from_user.first_name
 
-    # 2. DETECCIÓN CAMBIO DE NOMBRE
-    elif name_changed:
-        await m.reply(f"👀 **¡Vaya, cambiaste tu nombre usuario ! Actualizado.**")
+    # --- LÓGICA CREADOR ---
+    if uid == OWNER_ID:
+        if name_changed:
+            await m.reply(f"👀 **¡Vaya! Te cambiaste el nombre, qué bueno. Un gusto, {fname}.**")
+        else:
+            # Solo si NO es un simple /start de rutina, o quizas siempre que ponga start.
+            # El usuario pidió: "que diga ami hola creador un gusto que quieres hacer hoy"
+            # Asumiremos que quiere verlo siempre que mande /start
+            try:
+                await m.reply_photo(
+                    photo=os.path.join(BASE_DIR, "icons", "@twistedbrody.png"),
+                    caption=f"👋 **Hola Creador, un gusto.**\n\n¿Qué quieres hacer hoy? 🫡",
+                )
+                await asyncio.sleep(1)
+            except: pass
+            
+    # --- LÓGICA USUARIO NORMAL ---
+    else:
+        # 1. BIENVENIDA NUEVOS
+        if is_new:
+            try:
+                await m.reply_photo(
+                    photo=os.path.join(BASE_DIR, "icons", "@twistedbrody.png"),
+                    caption=f"👋 **¡Hola {m.from_user.mention}!**\n\n🎉 Eres el usuario número **#{user_count}**.\n\n⚡ Bienvenido a **Twisted Brody Bot Pro**.",
+                )
+                await asyncio.sleep(1.5)
+            except Exception as e:
+                print(f"⚠️ Error enviando bienvenida: {e}")
+
+        # 2. DETECCIÓN CAMBIO DE NOMBRE
+        elif name_changed:
+            await m.reply(f"👀 **¡Vaya, cambiaste tu nombre usuario ! Actualizado.**")
 
     # 3. MENÚ PRINCIPAL (SIEMPRE SE MUESTRA DESPUÉS)
+    # Para el creador el menu tambien sale, pero el mensaje anterior fue distinto.
+    
+    menu_caption = "⚙️ **Configuración Bot Pro**"
+    if uid == OWNER_ID: menu_caption = "⚙️ **Panel de Control (Modo Dios)**"
+
     await m.reply_photo(
         photo=os.path.join(BASE_DIR, "icons", "@twistedbrody.png"),
-        caption="⚙️ **Configuración Bot Pro**",
+        caption=menu_caption,
         reply_markup=gen_kb(get_config(m.chat.id))
     )
 
