@@ -2,6 +2,7 @@ import firebase_admin
 from firebase_admin import credentials, firestore
 import os
 import json
+import asyncio
 
 # Variable global para el cliente de Firestore
 db = None
@@ -131,3 +132,57 @@ async def save_bot_config(key, value):
     except Exception as e:
         print(f"❌ [Firebase] Error guardando config global: {e}")
         return False
+
+async def load_all_user_configs():
+    """Carga todas las configs de usuarios desde Firestore."""
+    if not db: return {}
+    try:
+        # Ejecutar en thread pool para no bloquear
+        loop = asyncio.get_running_loop()
+        docs = await loop.run_in_executor(None, lambda: db.collection('user_configs').stream())
+        
+        # Stream devuelve un generador, iterarlo puede bloquear si son muchos,
+        # pero es necesario para poblar la RAM inicial.
+        data = {}
+        for doc in docs:
+            try:
+                data[int(doc.id)] = doc.to_dict()
+            except: pass
+        print(f"🔥 [Firebase] Configs cargadas: {len(data)} usuarios.")
+        return data
+    except Exception as e:
+        print(f"⚠️ [Firebase] Config Load Error: {e}")
+        return {}
+
+async def save_user_config_fb(chat_id, config_data):
+    """Guarda/Actualiza la config de un usuario."""
+    if not db: return
+    try:
+        # Fire-and-forget sync wrapper
+        db.collection('user_configs').document(str(chat_id)).set(config_data, merge=True)
+    except Exception as e:
+         print(f"❌ [Firebase] Save Config Error: {e}")
+
+async def load_all_hashtags():
+    """Carga todos los hashtags."""
+    if not db: return {}
+    try:
+        loop = asyncio.get_running_loop()
+        docs = await loop.run_in_executor(None, lambda: db.collection('hashtags').stream())
+        
+        data = {}
+        for doc in docs:
+            data[doc.id] = doc.to_dict().get('msgs', [])
+        print(f"🔥 [Firebase] Hashtags cargados: {len(data)} tags.")
+        return data
+    except Exception as e:
+        print(f"⚠️ [Firebase] Tags Load Error: {e}")
+        return {}
+
+async def save_hashtag_fb(tag, msgs_list):
+    if not db: return
+    try:
+        db.collection('hashtags').document(tag).set({'msgs': msgs_list}, merge=True)
+    except Exception as e:
+        print(f"❌ [Firebase] Save Tag Error: {e}")
+

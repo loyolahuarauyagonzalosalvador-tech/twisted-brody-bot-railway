@@ -142,6 +142,11 @@ async def cb(c, q):
     # elif data == "toggle|replay": conf['replay_enabled'] = not conf.get('replay_enabled', False) # Eliminado
     elif data == "toggle|lang": conf['lang'] = 'es' if conf.get('lang', 'es') == 'orig' else 'orig'
     elif data == "toggle|fmt": conf['fmt'] = 'mp3' if conf['fmt'] == 'mp4' else 'mp4'
+
+    # Save Config on Change
+    if data.startswith("toggle|") or "set_auto" in data:
+         from firebase_service import save_user_config_fb
+         asyncio.create_task(save_user_config_fb(cid, conf))
     
     elif data == "menu|auto":
         return await msg.edit_text("⚙️ **Auto-Descarga**", reply_markup=InlineKeyboardMarkup([
@@ -1489,6 +1494,27 @@ if __name__ == "__main__":
             asyncio.create_task(warm_covers_background(app, DUMP_CHAT_ID))
         else:
             print("⚠️ Warmer no iniciado: Falta DUMP_CHAT_ID en config.")
+
+        # --- FIREBASE SYNC (PERSISTENCIA TOTAL) ---
+        try:
+            print("🔄 Recueperando memoria de Firebase (Users & Tags)...")
+            from firebase_service import load_all_user_configs, load_all_hashtags
+            import database
+            
+            # Cargar configs
+            fb_configs = await load_all_user_configs()
+            if fb_configs:
+                database.user_config.update(fb_configs)
+                print(f"✅ Memoria Restaurada: {len(fb_configs)} configuraciones de usuario.")
+                
+            # Cargar hashtags
+            fb_tags = await load_all_hashtags()
+            if fb_tags:
+                database.hashtag_db.update(fb_tags)
+                print(f"✅ Memoria Restaurada: {len(fb_tags)} hashtags.")
+                
+        except Exception as e_fb:
+            print(f"❌ Error restaurando memoria Firebase: {e_fb}")
 
         print("🤖 Bot Corriendo y Esperando mensajes...")
         await idle()
