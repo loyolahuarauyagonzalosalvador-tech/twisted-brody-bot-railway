@@ -22,7 +22,7 @@ def limpiar_url(url):
         if match: return f"https://www.youtube.com/watch?v={match.group(1)}"
     if "eporner" in url:
         url = re.sub(r'https?://(es|de|fr|it)\.eporner\.com', 'https://www.eporner.com', url)
-    if "?" in url and not any(d in url for d in ['facebook', 'instagram', 'pornhub', 'twitter', 'x.com', 'dropbox']):
+    if "?" in url and not any(d in url for d in ['facebook', 'instagram', 'pornhub', 'dropbox']):
         url = url.split("?")[0]
     return url
 

@@ -155,9 +155,13 @@ async def procesar_descarga(client, chat_id, url, calidad, datos, msg_orig):
         ckey += "_doc"
 
     # --- ZONA DE CACHE (FIREBASE) ---
+    # --- ZONA DE CACHE (FIREBASE) ---
     cached_fid = None
     if vid_id:
+        print(f"🔎 DEBUG: Checking cache for {vid_id} [{ckey}]...")
         cached_fid = await get_cached_file(vid_id, ckey)
+    else:
+        print("⚠️ DEBUG: vid_id is None! Skipping cache check.")
 
     if cached_fid:
         try:
@@ -710,6 +714,7 @@ async def procesar_descarga(client, chat_id, url, calidad, datos, msg_orig):
                 elif res.document: fid = res.document.file_id
                 
                 if fid:
+                    print(f"💾 DEBUG: Saving cache for {vid_id} | FID: {fid}[:10]...")
                     await save_cached_file(vid_id, ckey, fid, meta=datos)
             
             if is_split:
