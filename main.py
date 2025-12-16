@@ -5,7 +5,7 @@ import time
 import re
 from pyrogram import Client, filters, enums
 from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton, InputMediaPhoto, InputMediaDocument, InputMediaVideo, WebAppInfo, MenuButtonWebApp
-from config import API_ID, API_HASH, BOT_TOKEN, DATA_DIR, COOKIE_MAP, DATABASE_CHANNEL
+from config import API_ID, API_HASH, BOT_TOKEN, DATA_DIR, COOKIE_MAP, DATABASE_CHANNEL, BASE_DIR
 from database import get_config, url_storage, hashtag_db, can_download, cancel_all, add_active, remove_active
 from utils import format_bytes, limpiar_url, sel_cookie, resolver_url_facebook, descargar_galeria, scan_channel_history
 import shutil
@@ -500,7 +500,7 @@ async def start(c, m):
         print(f"⚠️ Error setting menu button: {e}")
     
     await m.reply_photo(
-        photo="icons/@twistedbrody.png",
+        photo=os.path.join(BASE_DIR, "icons", "@twistedbrody.png"),
         caption="⚙️ **Configuración Bot Pro**",
         reply_markup=gen_kb(get_config(m.chat.id))
     )
