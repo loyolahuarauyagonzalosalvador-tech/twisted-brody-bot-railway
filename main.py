@@ -170,10 +170,13 @@ async def cb(c, q):
     elif data == "toggle|lang": conf['lang'] = 'es' if conf.get('lang', 'es') == 'orig' else 'orig'
     elif data == "toggle|fmt": conf['fmt'] = 'mp3' if conf.get('fmt', 'mp4') == 'mp4' else 'mp4'
 
-    # Save Config on Change
-    if data.startswith("toggle|") or "set_auto" in data:
+    # Save Config on Change (Toggles only)
+    if data.startswith("toggle|"):
          from firebase_service import save_user_config_fb
          asyncio.create_task(save_user_config_fb(cid, conf))
+         # Auto-refresh menu for toggles
+         try: await msg.edit_reply_markup(gen_kb(conf))
+         except: pass
     
     elif data == "menu|auto":
         return await msg.edit_text("⚙️ **Auto-Descarga**", reply_markup=InlineKeyboardMarkup([
@@ -186,6 +189,13 @@ async def cb(c, q):
     elif "set_auto" in data:
         v = data.split("|")[1]
         conf['q_auto'] = None if v == "off" else v
+        
+        # Save and Refresh
+        from firebase_service import save_user_config_fb
+        asyncio.create_task(save_user_config_fb(cid, conf))
+        
+        # Return to main menu to show change
+        await msg.edit_text("⚙️ **Configuración Actualizada**", reply_markup=gen_kb(conf))
 
     # --- HANDLERS MODO PARTY ---
     elif data == "menu|mflow":
