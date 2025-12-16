@@ -673,14 +673,14 @@ async def procesar_descarga(client, chat_id, url, calidad, datos, msg_orig):
             
             cap = ""
             # Caption solo si conf tiene meta activado
-            if conf['meta']:
+            if conf.get('meta'):
                 t = datos.get('titulo','Archivo')
                 # Si es mediafire y tenemos filename en path, usarlo
                 if is_direct_download: t = os.path.basename(f_path)
                 
                 if is_split: t += f" [Parte {i+1}/{len(files_to_send)}]"
                 
-                if conf['lang'] == 'es' and not is_direct_download: t = await traducir_texto(t) # Traducir solo si no es filename literal
+                if conf.get('lang') == 'es' and not is_direct_download: t = await traducir_texto(t) # Traducir solo si no es filename literal
                 
                 tags = [f"#{x.replace(' ','_')}" for x in (datos.get('tags') or [])[:10]]
                 res_str = f"{w}x{h}" if w else ("Audio" if calidad=="mp3" else "Archivo")
