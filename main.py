@@ -705,6 +705,10 @@ async def set_backup_channel_cmd(c, m):
     """
     target_id = None
     
+    # 0. Security Check
+    if m.from_user.id != OWNER_ID:
+        return await m.reply("❌ **Acceso Denegado**\nEste comando es exclusivo para el Creador.")
+
     # 1. Verificar si responde a un mensaje reenviado
     if m.reply_to_message and m.reply_to_message.forward_from_chat:
         target_id = m.reply_to_message.forward_from_chat.id
@@ -777,7 +781,8 @@ async def menu_help(c, m):
 # --- SETSUDO COMMAND ---
 @app.on_message(filters.command("setsudo"))
 async def setsudo_cmd(c, m):
-    if m.from_user.id != OWNER_ID: return
+    if m.from_user.id != OWNER_ID: 
+        return await m.reply("❌ **Acceso Denegado**\nEste comando es exclusivo para el Creador.")
     
     if len(m.command) < 2:
         return await m.reply("⚠️ Uso: `/setsudo [ID_DEL_USUARIO]`")
@@ -812,7 +817,7 @@ async def cancel_command(c, m):
 async def warmup_cmd(c, m):
     # Security Check
     if m.from_user.id != OWNER_ID:
-        return
+        return await m.reply("❌ **Acceso Denegado**\nEste comando es exclusivo para el Creador.")
     
     from config import DUMP_CHAT_ID
     if not DUMP_CHAT_ID:
@@ -1681,8 +1686,9 @@ if __name__ == "__main__":
             await app.set_bot_commands([
                 BotCommand("start", "⚙️ Menú Principal"),
                 BotCommand("menu", "📖 Guía de Botones"),
-                # Comandos de Admin ocultos por seguridad/limpieza
-                # setsudo, setbackup, warmup
+                BotCommand("setsudo", "👮‍♂️ Hacer Admin (Solo Creador)"),
+                BotCommand("setbackup", "☁️ Backup Channel (Solo Creador)"),
+                BotCommand("warmup", "🔥 Scan Covers (Solo Creador)"),
                 BotCommand("id", "🆔 Ver ID del Chat"),
                 BotCommand("cancel", "🛑 Cancelar Descargas")
             ])
