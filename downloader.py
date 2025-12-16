@@ -169,7 +169,7 @@ async def procesar_descarga(client, chat_id, url, calidad, datos, msg_orig):
             url_descarga = datos['html_links_data'][idx]['url']
             ckey = f"html_{idx}" 
         else:
-            await client.send_message(chat_id, "❌ Enlace expirado.")
+            await client.send_message(chat_id, "❌ **Enlace expirado (Datos perdidos).**\nPor favor, reenvía el enlace y prueba de nuevo.")
             return
     else:
         ckey = "mp3" if calidad == "mp3" else calidad

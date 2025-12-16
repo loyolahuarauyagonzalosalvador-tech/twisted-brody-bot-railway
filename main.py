@@ -1659,6 +1659,17 @@ async def analyze(c, m):
         
         if conf.get('fmt') == 'mp3':
             target_q = 'mp3'
+        
+        # FIX: Auto-Quality for JAV / HTML Links
+        elif html_links_data:
+             if conf.get('q_auto') == 'max': 
+                  # Select highest resolution index
+                  # html_links_data is sorted? Usually yes. Index 0 is best.
+                  target_q = "html_0"
+             elif conf.get('q_auto') == 'min':
+                  # Select lowest quality
+                  target_q = f"html_{len(html_links_data)-1}"
+
         elif sorted_fmts:
             if conf.get('q_auto') == 'max': target_q = str(sorted_fmts[0][1]['h'])
             elif conf.get('q_auto') == 'min': target_q = str(sorted_fmts[-1][1]['h'])
