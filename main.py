@@ -20,7 +20,7 @@ from downloader import procesar_descarga
 from manga_service import get_manga_metadata, process_manga_download, get_manga_chapters, get_all_mangas_paginated
 from firebase_service import save_bot_config
 # Firebase Imports
-from firebase_service import get_cached_file, save_cached_file, get_cached_data
+from firebase_service import get_cached_file, save_cached_file, get_cached_data, register_user
 
 print("🚀 Iniciando Bot Pro (JAV Turbo + FB Fix + Auto-Swap)...")
 
@@ -505,6 +505,30 @@ async def start(c, m):
     except Exception as e:
         print(f"⚠️ Error setting menu button: {e}")
     
+    # REGISTRO DE USUARIO Y BIENVENIDA
+    is_new, user_count, name_changed = await register_user(
+        m.from_user.id, 
+        m.from_user.first_name, 
+        m.from_user.username
+    )
+    
+    # 1. BIENVENIDA NUEVOS
+    if is_new:
+        try:
+            await m.reply_photo(
+                photo=os.path.join(BASE_DIR, "icons", "@twistedbrody.png"),
+                caption=f"👋 **¡Hola {m.from_user.mention}!**\n\n🎉 Eres el usuario número **#{user_count}**.\n\n⚡ Bienvenido a **Twisted Brody Bot Pro**.",
+            )
+            # Pequeña pausa dramática
+            await asyncio.sleep(1.5)
+        except Exception as e:
+            print(f"⚠️ Error enviando bienvenida: {e}")
+
+    # 2. DETECCIÓN CAMBIO DE NOMBRE
+    elif name_changed:
+        await m.reply(f"👀 **¡Vaya, cambiaste tu nombre usuario ! Actualizado.**")
+
+    # 3. MENÚ PRINCIPAL (SIEMPRE SE MUESTRA DESPUÉS)
     await m.reply_photo(
         photo=os.path.join(BASE_DIR, "icons", "@twistedbrody.png"),
         caption="⚙️ **Configuración Bot Pro**",

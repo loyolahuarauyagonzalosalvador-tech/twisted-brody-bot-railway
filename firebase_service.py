@@ -186,3 +186,65 @@ async def save_hashtag_fb(tag, msgs_list):
     except Exception as e:
         print(f"❌ [Firebase] Save Tag Error: {e}")
 
+    except Exception as e:
+        print(f"❌ [Firebase] Save Tag Error: {e}")
+
+async def register_user(user_id, first_name, username):
+    """
+    Registra al usuario, cuenta el total y detecta cambio de nombre.
+    Retorna: (is_new, count, name_changed)
+    """
+    if not db: return (False, 0, False) # Fallback
+
+    try:
+        # Referencias
+        user_ref = db.collection('user_configs').document(str(user_id))
+        stats_ref = db.collection('bot_settings').document('stats')
+        
+        # Ejecutar transacción (pseudo-transacción para simplificar en async wrapper)
+        # Nota: Firestore async de python no soporta transactions con await facil dentro de lambda
+        # Haremos una logica optimista/separada por simplicidad y velocidad
+        
+        # 1. Obtener User
+        doc = user_ref.get()
+        
+        if not doc.exists:
+            # --- NUEVO USUARIO ---
+            # 1. Incrementar contador global
+            try:
+                # Usamos set con merge por si no existe
+                # stats_ref.set({'user_count': firestore.Increment(1)}, merge=True)
+                # Pero necesitamos el valor actual para mostrarlo.
+                # Lectura + Escritura (Riesgo bajo de colision en low traffic)
+                st_doc = stats_ref.get()
+                current_count = st_doc.to_dict().get('user_count', 0) if st_doc.exists else 0
+                new_count = current_count + 1
+                stats_ref.set({'user_count': new_count}, merge=True)
+            except:
+                new_count = 1 # Fallback
+            
+            # 2. Guardar Usuario
+            user_data = {
+                'first_name': first_name,
+                'username': username,
+                'joined_at': firestore.SERVER_TIMESTAMP,
+                'user_id': user_id
+            }
+            user_ref.set(user_data, merge=True)
+            return (True, new_count, False)
+            
+        else:
+            # --- USUARIO EXISTENTE ---
+            data = doc.to_dict()
+            old_name = data.get('first_name', '')
+            
+            # Detectar cambio de nombre
+            if old_name != first_name:
+                user_ref.set({'first_name': first_name, 'username': username}, merge=True)
+                return (False, 0, True)
+            
+            return (False, 0, False)
+
+    except Exception as e:
+        print(f"⚠️ [Firebase] Register Error: {e}")
+        return (False, 0, False)
