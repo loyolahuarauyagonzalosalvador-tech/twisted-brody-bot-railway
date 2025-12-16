@@ -1620,12 +1620,13 @@ if __name__ == "__main__":
         await pre_resolve_channel()
 
         # --- START BACKGROUND TASKS ---
-        from config import DUMP_CHAT_ID
-        if DUMP_CHAT_ID:
-            from manga_service import warm_covers_background
-            asyncio.create_task(warm_covers_background(app, DUMP_CHAT_ID))
-        else:
-            print("⚠️ Warmer no iniciado: Falta DUMP_CHAT_ID en config.")
+        # Removido por petición del usuario: Solo manual.
+        # from config import DUMP_CHAT_ID
+        # if DUMP_CHAT_ID:
+        #     from manga_service import warm_covers_background
+        #     asyncio.create_task(warm_covers_background(app, DUMP_CHAT_ID))
+        # else:
+        #     print("⚠️ Warmer no iniciado: Falta DUMP_CHAT_ID en config.")
 
         # --- FIREBASE SYNC (PERSISTENCIA TOTAL) ---
         try:

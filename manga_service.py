@@ -535,20 +535,23 @@ async def process_manga_download(client, chat_id, manga_data, container, quality
 
 
 # --- BACKGROUND WARMER ---
-async def warm_covers_background(app, dump_chat_id):
+async def warm_covers_background(app, dump_chat_id, single_run=False):
     """
-    Proceso de fondo que revisa todos los mangas.
+    Proceso de fondo (o manual) que revisa todos los mangas.
     Si falta la portada en caché (file_id), la descarga y la guarda.
     Requiere DUMP_CHANNEL para generar file_id sin molestar al usuario.
     """
-    print("🔥 Iniciando Warmer de Portadas...")
+    print(f"🔥 Iniciando Warmer de Portadas... (Manual: {single_run})")
     if not dump_chat_id:
         print("⚠️ Warmer: No DUMP_CHAT_ID. Solo validará URLs.")
     
+    total_processed = 0
+
     while True:
         try:
             mangas = await get_all_mangas_paginated()
             if not mangas:
+                if single_run: return 0
                 await asyncio.sleep(60)
                 continue
             
@@ -591,12 +594,17 @@ async def warm_covers_background(app, dump_chat_id):
                                              await save_cached_file(f"manga_{mid}", "cover_id", msg.photo.file_id)
                                              print(f"✅ Warmer: Cacheado {title}")
                                          processed += 1
+                                         total_processed += 1
                                          await asyncio.sleep(5) # Delay anti-flood
                     except Exception as e:
                         print(f"❌ Warmer Error {title}: {e}")
                 
                 await asyncio.sleep(1) # Pequeño respiro entre chequeos
             
+            if single_run:
+                # Si es manual, terminamos tras una ronda completa
+                return total_processed
+
             if processed == 0:
                 # Si no hubo nada nuevo, dormir largo
                 await asyncio.sleep(3600) # 1 hora
@@ -605,4 +613,5 @@ async def warm_covers_background(app, dump_chat_id):
                 
         except Exception as e:
             print(f"⚠️ Warmer Crash loop: {e}")
+            if single_run: return total_processed
             await asyncio.sleep(60)
