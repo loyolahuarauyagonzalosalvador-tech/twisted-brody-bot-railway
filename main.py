@@ -75,7 +75,7 @@ def gen_kb(conf, user_id=None):
         
         [InlineKeyboardButton(f"📦 Formato: {fmt_icon}", callback_data="toggle|fmt")],
         [InlineKeyboardButton(f"🚀 Fast: {aria_icon}", callback_data=cb_fast)],
-        [InlineKeyboardButton(f"📝 Meta: {c_meta}", callback_data="toggle|meta"),
+        [InlineKeyboardButton(f"📝 Metadatos: {c_meta}", callback_data="toggle|meta"),
          InlineKeyboardButton(f"📄 Doc: {doc_icon}", callback_data="toggle|doc")],
          
         [InlineKeyboardButton(f"👥 Agrupar: {group_icon}", callback_data="toggle|group")],
@@ -161,14 +161,14 @@ async def cb(c, q):
         return
 
     # --- CALLBACKS CONFIG TOGGLE ---
-    if data == "toggle|html": conf['html_mode'] = not conf['html_mode']
-    elif data == "toggle|meta": conf['meta'] = not conf['meta']
+    if data == "toggle|html": conf['html_mode'] = not conf.get('html_mode', False)
+    elif data == "toggle|meta": conf['meta'] = not conf.get('meta', True)
     elif data == "toggle|fast": conf['fast_enabled'] = not conf.get('fast_enabled', True)
     elif data == "toggle|doc": conf['doc_mode'] = not conf.get('doc_mode', False)
     elif data == "toggle|group": conf['group_mode'] = not conf.get('group_mode', True)
     # elif data == "toggle|replay": conf['replay_enabled'] = not conf.get('replay_enabled', False) # Eliminado
     elif data == "toggle|lang": conf['lang'] = 'es' if conf.get('lang', 'es') == 'orig' else 'orig'
-    elif data == "toggle|fmt": conf['fmt'] = 'mp3' if conf['fmt'] == 'mp4' else 'mp4'
+    elif data == "toggle|fmt": conf['fmt'] = 'mp3' if conf.get('fmt', 'mp4') == 'mp4' else 'mp4'
 
     # Save Config on Change
     if data.startswith("toggle|") or "set_auto" in data:
