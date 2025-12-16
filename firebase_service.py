@@ -248,3 +248,12 @@ async def register_user(user_id, first_name, username):
     except Exception as e:
         print(f"⚠️ [Firebase] Register Error: {e}")
         return (False, 0, False)
+
+async def get_global_stats():
+    """Retorna el diccionario de stats (ej: user_count)."""
+    if not db: return {}
+    try:
+        doc = db.collection('bot_settings').document('stats').get()
+        if doc.exists: return doc.to_dict()
+        return {}
+    except: return {}

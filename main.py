@@ -520,6 +520,44 @@ async def cb(c, q):
         return await q.answer("❌ Función desactivada.", show_alert=True)
 
     await msg.edit_text("⚙️ **Panel de Configuración**", reply_markup=gen_kb(conf))
+    
+# --- USER PROFILE COMMAND ---
+@app.on_message(filters.command("user"))
+async def user_profile_cmd(c, m):
+    try:
+        uid = m.from_user.id
+        fname = m.from_user.first_name
+        
+        # Obtener stats globales
+        from firebase_service import get_global_stats
+        g_stats = await get_global_stats()
+        total_users = g_stats.get('user_count', '???')
+        
+        # Determinar Rol
+        role = "👤 Usuario Standard"
+        msg_role = ""
+        
+        if uid == OWNER_ID:
+            role = "👑 Creador / Moderador"
+            msg_role = "\n\n✨ **Gracias por mantener vivo al bot, Creador.**"
+        
+        # Texto
+        txt = (f"🆔 **Perfil de Usuario**\n\n"
+               f"👤 **Nombre:** {fname}\n"
+               f"🔢 **ID:** `{uid}`\n"
+               f"🏷 **Rango:** {role}\n\n"
+               f"📊 **Usuarios Totales del Bot:** `{total_users}`"
+               f"{msg_role}")
+               
+        # Enviar Foto
+        icon_path = os.path.join(BASE_DIR, "icons", "@twistedbrody.png")
+        if os.path.exists(icon_path):
+            await m.reply_photo(photo=icon_path, caption=txt)
+        else:
+            await m.reply(txt) # Fallback si no hay icono
+            
+    except Exception as e:
+        await m.reply(f"❌ Error perfil: {e}")
 
 @app.on_message(filters.command("start"))
 async def start(c, m):
