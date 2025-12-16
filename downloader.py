@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import aiohttp
 from pyrogram import enums
-from config import LIMIT_2GB, HAS_FAST, DOWNLOAD_DIR, TOOLS_DIR, FAST_PATH, DATABASE_CHANNEL
+from config import LIMIT_2GB, HAS_FAST, DOWNLOAD_DIR, TOOLS_DIR, FAST_PATH
 from database import get_config, downloads_db, guardar_db, add_active, remove_active
 from utils import sel_cookie, traducir_texto
 from tools_media import get_thumb, get_meta, get_audio_dur, progreso
@@ -679,32 +679,11 @@ async def procesar_descarga(client, chat_id, url, calidad, datos, msg_orig):
                 print(f"❌ Error subiendo parte {i+1}: {e}")
                 await client.send_message(chat_id, f"❌ Error al subir parte {i+1}: {e}")
 
-            # --- BACKUP CHANNEL FORWARDING ---
-            # DB_CHANNEL DYNAMIC LOADER
-            bot_conf = await get_bot_config()
-            backup_cid = bot_conf.get('backup_channel_id', DATABASE_CHANNEL)
             
-            if res and backup_cid:
-                try:
-                    # Intento 1: Forward normal
-                    await res.forward(backup_cid)
-                except Exception as e_bk:
-                    print(f"⚠️ Error forwarding to backup channel: {e_bk}")
-                    
-                    # Intento 2: Copy Message
-                    try:
-                        await res.copy(backup_cid)
-                    except Exception as e_bk2:
-                        print(f"⚠️ Copy failed: {e_bk2}")
-                        
-                        # Intento 3: Force Resolve Peer (Si es PeerInvalid)
-                        try:
-                             print(f"🔄 Intentando resolver canal {backup_cid}...")
-                             chat_info = await client.get_chat(backup_cid)
-                             await res.forward(chat_info.id)
-                        except Exception as e_bk3:
-                             # Notificar al usuario (DEBUG)
-                             await client.send_message(chat_id, f"⚠️ **Backup Error Total:**\nNo se pudo enviar al canal {backup_cid}.\n\n1️⃣ Forward: {e_bk}\n2️⃣ Copy: {e_bk2}\n3️⃣ Resolve: {e_bk3}")
+            # --- BACKUP CHANNEL FORWARDING REMOVED ---
+            # User requested to remove this feature.
+            # We now rely solely on the File ID from the user chat.
+
 
             # Guardar en Firebase (y DB local si se quiere, por ahora solo Firebase)
             # FIX: Quitamos la restricción de "m3u8" not in url porque si ya se descargó y envió como MP4, debemos cachearlo.
