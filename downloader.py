@@ -14,6 +14,30 @@ from utils import sel_cookie, traducir_texto
 from tools_media import get_thumb, get_meta, get_audio_dur, progreso
 from firebase_service import get_cached_file, save_cached_file, get_bot_config
 
+# --- HELPER: SAFE BACKUP ---
+async def safe_backup_task(msg_res):
+    try:
+        bot_conf = await get_bot_config()
+        # Prioridad: Config en DB > Config en Variable de Entorno > Hardcoded
+        bk_id = bot_conf.get('backup_channel_id')
+        
+        # Fallback a variable de entorno si no está en DB
+        if not bk_id:
+            from config import DATABASE_CHANNEL
+            bk_id = DATABASE_CHANNEL
+
+        if bk_id:
+             # Asegurar que sea int si es posible
+             try: bk_id = int(bk_id)
+             except: pass
+             
+             # Forward is safer than copy for reliability, copy is cleaner. User wants backup.
+             await msg_res.forward(bk_id)
+             print(f"✅ Backup enviado a {bk_id}")
+    except Exception as e:
+        print(f"⚠️ Backup Error: {e}") 
+
+
 # Límite real de Telegram para dividir (1.9 GB para ir seguros)
 TG_LIMIT = int(1.9 * 1024 * 1024 * 1024)
 
@@ -279,12 +303,15 @@ async def procesar_descarga(client, chat_id, url, calidad, datos, msg_orig):
              engine_name = "Eporner (Directo)"
              is_direct_download = True
 
-        # 3. Turbo Check
-        usar_turbo = HAS_RE and ".m3u8" in url_descarga and calidad != "mp3" and not mediafire_link and not yourupload_link
+        # 3. Turbo Check (SOLO OWNER)
+        from config import OWNER_ID
+        is_owner = (chat_id == OWNER_ID)
+        
+        usar_turbo = HAS_RE and ".m3u8" in url_descarga and calidad != "mp3" and not mediafire_link and not yourupload_link and is_owner
 
         if usar_turbo: 
             engine_name = "Turbo (N_m3u8DL-RE)"
-        elif is_direct_download or (HAS_FAST and not calidad.startswith("html_") and conf.get('fast_enabled', True) and "eporner" not in url_descarga):
+        elif is_direct_download or (HAS_FAST and not calidad.startswith("html_") and conf.get('fast_enabled', True) and "eporner" not in url_descarga and is_owner):
             if not is_direct_download: 
                  engine_name = "Fast (Ultra)"
 
@@ -481,8 +508,8 @@ async def procesar_descarga(client, chat_id, url, calidad, datos, msg_orig):
             if "eporner" in url_descarga:
                 opts['nocheckcertificate'] = True
 
-            # --- FAST: ACELERADOR DE DESCARGAS ---
-            if HAS_FAST and not calidad.startswith("html_") and conf.get('fast_enabled', True) and "eporner" not in url_descarga:
+            # --- FAST: ACELERADOR DE DESCARGAS (SOLO OWNER) ---
+            if HAS_FAST and not calidad.startswith("html_") and conf.get('fast_enabled', True) and "eporner" not in url_descarga and is_owner:
                 print(f"🚀 Usando Fast para: {url_descarga}")
                 opts.update({
                     'external_downloader': FAST_PATH if os.path.exists(FAST_PATH) else 'aria'+'2c',
@@ -686,28 +713,6 @@ async def procesar_descarga(client, chat_id, url, calidad, datos, msg_orig):
 
             # --- SAFE BACKUP (FIRE & FORGET) ---
             # Intentamos enviar al canal de respaldo SI EXISTE, pero sin bloquear ni fallar de verdad.
-            async def safe_backup_task(msg_res):
-                try:
-                    bot_conf = await get_bot_config()
-                    # Prioridad: Config en DB > Config en Variable de Entorno > Hardcoded
-                    bk_id = bot_conf.get('backup_channel_id')
-                    
-                    # Fallback a variable de entorno si no está en DB
-                    if not bk_id:
-                        from config import DATABASE_CHANNEL
-                        bk_id = DATABASE_CHANNEL
-
-                    if bk_id:
-                        # Asegurar que sea int si es posible
-                        try: bk_id = int(bk_id)
-                        except: pass
-                        
-                        await msg_res.forward(bk_id)
-                        print(f"✅ Backup enviado a {bk_id}")
-                except Exception as e:
-                    print(f"⚠️ Backup Error: {e}") # Ya no es silencioso en consola
-                    pass
-
             if res:
                  asyncio.create_task(safe_backup_task(res))
 

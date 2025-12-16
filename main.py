@@ -1681,9 +1681,9 @@ if __name__ == "__main__":
             await app.set_bot_commands([
                 BotCommand("start", "⚙️ Menú Principal"),
                 BotCommand("menu", "📖 Guía de Botones"),
-                BotCommand("setsudo", "👮‍♂️ Añadir Admin (Dueño)"),
-                BotCommand("setbackup", "☁️ Configurar Canal Backup"),
-                BotCommand("warmup", "🔥 Escáner de Portadas (Manual)"),
+                # Comandos de Admin ocultos por seguridad/limpieza
+                # setsudo, setbackup, warmup
+                BotCommand("id", "🆔 Ver ID del Chat"),
                 BotCommand("cancel", "🛑 Cancelar Descargas")
             ])
             print("✅ Comandos registrados con éxito.")
