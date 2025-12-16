@@ -1474,7 +1474,23 @@ async def analyze(c, m):
     if html_links_data: texto_msg += "\n\n⚡ **Enlaces Directos Detectados:**"
     texto_msg += "\n👇 **Selecciona Calidad:**"
     
-    await m.reply(texto_msg, reply_markup=InlineKeyboardMarkup(btns), quote=True, disable_web_page_preview=True)
+    # Intentar enviar con Imagen personalizada
+    icon_path = os.path.join("icons", "@twistedbrody dowload.png")
+    if os.path.exists(icon_path):
+        try:
+            await m.reply_photo(
+                photo=icon_path, 
+                caption=texto_msg, 
+                reply_markup=InlineKeyboardMarkup(btns), 
+                quote=True
+            )
+        except Exception as e:
+            print(f"⚠️ Error enviando foto de menú: {e}")
+            # Fallback a texto
+            await m.reply(texto_msg, reply_markup=InlineKeyboardMarkup(btns), quote=True, disable_web_page_preview=True)
+    else:
+        # Fallback si no existe la imagen
+        await m.reply(texto_msg, reply_markup=InlineKeyboardMarkup(btns), quote=True, disable_web_page_preview=True)
 
 if __name__ == "__main__":
     from pyrogram import idle
