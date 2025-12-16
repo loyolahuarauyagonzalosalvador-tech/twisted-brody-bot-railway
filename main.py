@@ -1184,8 +1184,10 @@ async def analyze(c, m):
         # 0. MEDIAFIRE / MP4UPLOAD BYPASS
         if "mediafire.com" in target_url or "mp4upload.com" in target_url:
             print(f"📦 Direct Host Detectado (Bypass): {target_url}")
+            import hashlib
+            safe_id = hashlib.md5(target_url.encode()).hexdigest()
             return {
-                'id': f"direct_host_{int(time.time())}",
+                'id': f"direct_host_{safe_id}",
                 'title': 'Archivo Directo',
                 'url': target_url,
                 'ext': 'mp4',
@@ -1249,9 +1251,10 @@ async def analyze(c, m):
                  # 3. Fallback: Link Directo
                  if any(x in url for x in ['.m3u8', '.mp4', 'phncdn']):
                     print(f"⚠️ Fallback: Error YT-DLP ignorado por ser Link Directo: {e}")
-                    ts_fb = int(time.time())
+                    import hashlib
+                    safe_id = hashlib.md5(url.encode()).hexdigest()
                     info = {
-                        'id': f"direct_{ts_fb}",
+                        'id': f"direct_{safe_id}",
                         'title': 'Archivo Directo (Fallback)',
                         'url': url,
                         'ext': 'mp4',
@@ -1272,9 +1275,10 @@ async def analyze(c, m):
 
              if any(x in url for x in ['.m3u8', '.mp4', 'phncdn', 'surrit']): # Added surrit just in case
                  print(f"⚠️ Fallback: YT-DLP devolvió None. Usando Modo Directo.")
-                 ts_fb = int(time.time())
+                 import hashlib
+                 safe_id = hashlib.md5(url.encode()).hexdigest()
                  info = {
-                     'id': f"direct_{ts_fb}",
+                     'id': f"direct_{safe_id}",
                      'title': 'Archivo Directo (Fallback)',
                      'url': url,
                      'ext': 'mp4',
