@@ -62,7 +62,7 @@ def gen_kb(conf, user_id=None):
     fmt_icon = "🎵 MP3" if fmt_val == 'mp3' else "📹 MP4"
     
     # Fast Mode (Liberado)
-    aria_icon = "🔵" if conf.get('fast_enabled', True) else "🔴"
+    aria_icon = "🟢" if conf.get('fast_enabled', True) else "🔴"
     cb_fast = "toggle|fast"
 
     doc_icon = "🟢" if conf.get('doc_mode', False) else "🔴"
@@ -1425,10 +1425,10 @@ async def analyze(c, m):
 
     try:
         try:
-            print(f"⏳ Iniciando extracción YT-DLP para: {url}")
+            print(f"⏳ Iniciando extracción YT-DLP para: {url} (User: {cid})")
             # Intento normal
             info = await asyncio.wait_for(extraer(url, mode="desktop"), timeout=60)
-            print("✅ Extracción finalizada con éxito.")
+            print(f"✅ Extracción finalizada con éxito. Info: {1 if info else 0}")
         except Exception as e:
             err_str = str(e)
             # Reintento Facebook mbasic
