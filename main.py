@@ -1350,8 +1350,13 @@ async def analyze(c, m):
         if "mediafire.com" in url: host_name = "Mediafire"
         elif "mp4upload.com" in url: host_name = "MP4Upload"
         else: host_name = "Enlace Directo"
+        
+        # FIX: Usar Hash de URL para ID estable (Cache)
+        import hashlib
+        safe_id = hashlib.md5(url.encode()).hexdigest()
+        
         temp_data = {
-            'id': f"direct_{int(time.time())}", 
+            'id': f"direct_{safe_id}", 
             'titulo': f'Archivo {host_name}',
             'fast_enabled': conf.get('fast_enabled', True)
         }

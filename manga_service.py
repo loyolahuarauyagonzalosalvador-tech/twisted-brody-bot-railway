@@ -12,7 +12,17 @@ from pyrogram.types import InputMediaPhoto, InputMediaDocument
 from tools_media import progreso
 from firebase_service import get_cached_file, save_cached_file, get_cached_data
 
+import time
+
 FIREBASE_BASE_URL = "https://firestore.googleapis.com/v1/projects/twistedbrody-9d163/databases/(default)/documents"
+
+# --- GLOBAL CACHE ---
+MANGA_CACHE = {
+    'data': [],
+    'last_updated': 0,
+    'ttl': 300  # 5 minutos
+}
+
 
 async def get_manga_metadata(manga_id):
     """Obtiene título, autor y portada del manga desde Firebase."""
@@ -111,6 +121,12 @@ async def get_manga_chapters(manga_id):
 
 async def get_all_mangas_paginated():
     """Obtiene una lista ligera de TODOS los mangas (Title, ID, Cover) para el catálogo."""
+    
+    # 1. Global Cache Check
+    now = time.time()
+    if MANGA_CACHE['data'] and (now - MANGA_CACHE['last_updated'] < MANGA_CACHE['ttl']):
+        return MANGA_CACHE['data']
+
     url = f"{FIREBASE_BASE_URL}:runQuery"
     # Query para traer solo campos necesarios y ordenar (simulado)
     # Firebase REST es limitado, traemos todo y filtramos en RAM (Para ~50 mangas está bien)
@@ -164,6 +180,11 @@ async def get_all_mangas_paginated():
                 
                 # Ordenar alfabéticamente
                 mangas.sort(key=lambda x: x['title'])
+                
+                # Update Cache
+                MANGA_CACHE['data'] = mangas
+                MANGA_CACHE['last_updated'] = time.time()
+                
                 return mangas
     except Exception as e:
         print(f"Error Manga Pagination: {e}")
@@ -173,17 +194,19 @@ async def get_all_mangas_paginated():
 from pyrogram.types import InputMediaPhoto, InputMediaDocument
 from pyrogram.errors import FloodWait
 
-async def download_image(session, url, retries=3):
-    """Descarga una imagen con retries simples."""
+async def download_image(session, url, file_path, retries=3):
+    """Descarga e una imagen Directamente al Disco (Streaming) para ahorrar RAM."""
     for i in range(retries):
         try:
             async with session.get(url, timeout=20) as resp:
                 if resp.status == 200:
-                    return await resp.read()
+                    with open(file_path, 'wb') as f:
+                        async for chunk in resp.content.iter_chunked(1024):
+                            f.write(chunk)
+                    return True
         except Exception as e:
-            # print(f"Retry {i+1} for {url}: {e}")
             await asyncio.sleep(1)
-    return None
+    return False
 
 async def process_manga_download(client, chat_id, manga_data, container, quality, status_msg, doc_mode=False, group_mode=True):
     """
@@ -347,20 +370,22 @@ async def process_manga_download(client, chat_id, manga_data, container, quality
              total = len(img_queue)
              await status_msg.edit(f"⏳ **{title}**\n⬇️ Descargando {total} imágenes ({quality.upper()})...")
 
-             # 2. Descarga Concurrente
+             # 2. Descarga Concurrente (OPTIMIZADO: 5 hilos)
+             # Reducido de 40 a 5 para evitar saltar límites de RAM/CPU y 'saldo'
+             batch_size = 5
+             
              async with aiohttp.ClientSession() as session:
-                 for i in range(0, total, 40):
-                     batch = img_queue[i:i+40]
+                 for i in range(0, total, batch_size):
+                     batch = img_queue[i:i+batch_size]
                      tasks = []
                      for url, path in batch:
-                         async def dl_task(u=url, p=path):
-                             b = await download_image(session, u)
-                             if b:
-                                 with open(p, 'wb') as f: f.write(b)
-                         tasks.append(dl_task())
-                     await asyncio.gather(*tasks)
+                         # Pasamos 'path' directo a download_image
+                         tasks.append(download_image(session, url, path))
+                         
+                     # Gather devuelve lista de True/False
+                     results = await asyncio.gather(*tasks)
                  
-                     if i % 20 == 0:
+                     if i % 10 == 0:
                          pct = int((i/total)*100)
                          try: await status_msg.edit(f"⏳ **{title}**\n⬇️ Descargando... {pct}%")
                          except: pass
@@ -650,16 +675,8 @@ async def warm_covers_background(app, dump_chat_id, single_run=False):
             await asyncio.sleep(60)
 # --- BACKUP LOGIC (ZIP MASTER) ---
 
-async def download_image(session, url):
-    """Descarga de imagen resiliente con reintento simple."""
-    for _ in range(2):
-        try:
-            async with session.get(url, timeout=20) as resp:
-                if resp.status == 200:
-                    return await resp.read()
-        except:
-             await asyncio.sleep(0.5)
-    return None
+# Función duplicada eliminada, usamos la de arriba.
+
 
 async def download_images_parallel(chapters, base_tmp, quality='original'):
     """Helper interno para descargar todas las imágenes de un manga."""
@@ -683,18 +700,19 @@ async def download_images_parallel(chapters, base_tmp, quality='original'):
             
     if not img_queue: return False
     
-    # Download
+    # Download Optimized
     async with aiohttp.ClientSession() as session:
         total = len(img_queue)
-        for i in range(0, total, 40):
-            batch = img_queue[i:i+40]
+        # Backup puede ser un poco más agresivo que usuario normal, pero mantenemos cautela
+        batch_size = 10 
+        
+        for i in range(0, total, batch_size):
+            batch = img_queue[i:i+batch_size]
             tasks = []
             for url, path in batch:
-                async def dl_task(u=url, p=path):
-                    b = await download_image(session, u)
-                    if b:
-                        with open(p, 'wb') as f: f.write(b)
-                tasks.append(dl_task())
+                 # Reusamos la función optimizada
+                 tasks.append(download_image(session, url, path))
+            
             await asyncio.gather(*tasks)
             await asyncio.sleep(0.5) 
             
