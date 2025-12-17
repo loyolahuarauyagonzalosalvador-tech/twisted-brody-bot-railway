@@ -58,7 +58,9 @@ async def get_cached_file(video_id, quality):
     try:
         # Usamos el video_id como ID del documento para búsqueda rápida O(1)
         doc_ref = db.collection('media_cache').document(str(video_id))
-        doc = doc_ref.get()
+        
+        loop = asyncio.get_running_loop()
+        doc = await loop.run_in_executor(None, doc_ref.get)
         
         if doc.exists:
             data = doc.to_dict()
@@ -75,7 +77,10 @@ async def get_cached_data(video_id):
     """
     if not db: return None
     try:
-        doc = db.collection('media_cache').document(str(video_id)).get()
+        doc_ref = db.collection('media_cache').document(str(video_id))
+        loop = asyncio.get_running_loop()
+        doc = await loop.run_in_executor(None, doc_ref.get)
+        
         if doc.exists: return doc.to_dict()
     except Exception as e:
         print(f"⚠️ [Firebase] Error leyendo data cache: {e}")
@@ -99,7 +104,9 @@ async def save_cached_file(video_id, quality, file_id, meta=None):
         if meta:
             update_data['meta'] = meta # Título, duración, etc si queremos guardar info extra
             
-        doc_ref.set(update_data, merge=True)
+        loop = asyncio.get_running_loop()
+        await loop.run_in_executor(None, lambda: doc_ref.set(update_data, merge=True))
+        
         print(f"🔥 [Firebase] Cache guardado: {video_id} [{quality}]")
     except Exception as e:
         print(f"❌ [Firebase] Error guardando cache: {e}")
@@ -111,7 +118,10 @@ async def get_bot_config():
     """
     if not db: return {}
     try:
-        doc = db.collection('bot_settings').document('global_config').get()
+        doc_ref = db.collection('bot_settings').document('global_config')
+        loop = asyncio.get_running_loop()
+        doc = await loop.run_in_executor(None, doc_ref.get)
+        
         if doc.exists:
             return doc.to_dict()
         return {}
@@ -126,7 +136,10 @@ async def save_bot_config(key, value):
     if not db: return False
     try:
         doc_ref = db.collection('bot_settings').document('global_config')
-        doc_ref.set({key: value}, merge=True)
+        
+        loop = asyncio.get_running_loop()
+        await loop.run_in_executor(None, lambda: doc_ref.set({key: value}, merge=True))
+        
         print(f"🔥 [Firebase] Config guardada: {key} = {value}")
         return True
     except Exception as e:
@@ -159,7 +172,8 @@ async def save_user_config_fb(chat_id, config_data):
     if not db: return
     try:
         # Fire-and-forget sync wrapper
-        db.collection('user_configs').document(str(chat_id)).set(config_data, merge=True)
+        loop = asyncio.get_running_loop()
+        await loop.run_in_executor(None, lambda: db.collection('user_configs').document(str(chat_id)).set(config_data, merge=True))
     except Exception as e:
          print(f"❌ [Firebase] Save Config Error: {e}")
 
@@ -182,10 +196,8 @@ async def load_all_hashtags():
 async def save_hashtag_fb(tag, msgs_list):
     if not db: return
     try:
-        db.collection('hashtags').document(tag).set({'msgs': msgs_list}, merge=True)
-    except Exception as e:
-        print(f"❌ [Firebase] Save Tag Error: {e}")
-
+        loop = asyncio.get_running_loop()
+        await loop.run_in_executor(None, lambda: db.collection('hashtags').document(tag).set({'msgs': msgs_list}, merge=True))
     except Exception as e:
         print(f"❌ [Firebase] Save Tag Error: {e}")
 
@@ -206,20 +218,18 @@ async def register_user(user_id, first_name, username):
         # Haremos una logica optimista/separada por simplicidad y velocidad
         
         # 1. Obtener User
-        doc = user_ref.get()
+        loop = asyncio.get_running_loop()
+        doc = await loop.run_in_executor(None, user_ref.get)
         
         if not doc.exists:
             # --- NUEVO USUARIO ---
             # 1. Incrementar contador global
             try:
-                # Usamos set con merge por si no existe
-                # stats_ref.set({'user_count': firestore.Increment(1)}, merge=True)
-                # Pero necesitamos el valor actual para mostrarlo.
                 # Lectura + Escritura (Riesgo bajo de colision en low traffic)
-                st_doc = stats_ref.get()
+                st_doc = await loop.run_in_executor(None, stats_ref.get)
                 current_count = st_doc.to_dict().get('user_count', 0) if st_doc.exists else 0
                 new_count = current_count + 1
-                stats_ref.set({'user_count': new_count}, merge=True)
+                await loop.run_in_executor(None, lambda: stats_ref.set({'user_count': new_count}, merge=True))
             except:
                 new_count = 1 # Fallback
             
@@ -230,7 +240,7 @@ async def register_user(user_id, first_name, username):
                 'joined_at': firestore.SERVER_TIMESTAMP,
                 'user_id': user_id
             }
-            user_ref.set(user_data, merge=True)
+            await loop.run_in_executor(None, lambda: user_ref.set(user_data, merge=True))
             return (True, new_count, False)
             
         else:
@@ -240,7 +250,7 @@ async def register_user(user_id, first_name, username):
             
             # Detectar cambio de nombre
             if old_name != first_name:
-                user_ref.set({'first_name': first_name, 'username': username}, merge=True)
+                await loop.run_in_executor(None, lambda: user_ref.set({'first_name': first_name, 'username': username}, merge=True))
                 return (False, 0, True)
             
             return (False, 0, False)
@@ -253,7 +263,10 @@ async def get_global_stats():
     """Retorna el diccionario de stats (ej: user_count)."""
     if not db: return {}
     try:
-        doc = db.collection('bot_settings').document('stats').get()
+        doc_ref = db.collection('bot_settings').document('stats')
+        loop = asyncio.get_running_loop()
+        doc = await loop.run_in_executor(None, doc_ref.get)
+        
         if doc.exists: return doc.to_dict()
         return {}
     except: return {}
